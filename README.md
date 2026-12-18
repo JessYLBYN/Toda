@@ -2,9 +2,24 @@
 
 Toda 把编程任务放在桌面边缘。每个小队长对应一个任务，展开面板即可查看任务清单、最近七天的 Token 用量和私聊进度。
 
+## 下载安装包
+
+[桌面预览版 v1.0.2-preview.1](https://github.com/JessYLBYN/Toda/releases/tag/v1.0.2-preview.1) 可以直接下载安装。无需另装 Python。更新前请先退出原来的 Toda。
+
+| 平台 | 安装包 | 使用条件 |
+| --- | --- | --- |
+| macOS | [下载通用 PKG](https://github.com/JessYLBYN/Toda/releases/download/v1.0.2-preview.1/Toda-v1.0.2-preview.1-macOS.pkg) | macOS 13 及以上，Apple 芯片或 Intel |
+| Windows | [下载 x64 MSI](https://github.com/JessYLBYN/Toda/releases/download/v1.0.2-preview.1/Toda-v1.0.2-preview.1-Windows-x64.msi) | Windows 10 或 11 x64，.NET Framework 4.8 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
+
+两个预览安装包均没有发布者签名，Mac 包尚未通过 Apple 公证。系统可能提示风险或阻止安装。建议核对发布页的 SHA-256，受管设备请遵循管理员的安装要求。此预览版不会触发正式版的更新红点。
+
+## Windows 应用
+
+双击 MSI，点击「Install」。安装范围为当前用户。可以从开始菜单打开 Toda，或通过托盘图标展开和退出。默认贴在主屏幕工作区顶部，悬停展开即可确认接入，在「设置 → 排列」里可改到左侧、右侧或底部。缺少 WebView2 时，请到微软官网下载 Evergreen Runtime。卸载使用 Windows 的「设置 → 应用」，本机聊天和接入选择会保留在用户的 `%LOCALAPPDATA%\Toda` 目录。
+
 ## Mac 应用
 
-Mac 版使用系统安装器，适用于 macOS 13 及以上的 Apple 芯片和 Intel Mac。拿到正式签名的 `Toda-v版本号-macOS.pkg` 后，双击并按提示安装。系统会将 `Toda.app` 放入「应用程序」，安装完成后为当前桌面用户启动。仅下载文件不会运行程序。安装器不添加登录项、浏览器扩展或系统插件。应用内置本机服务，启动无需终端或另装 Python。
+Mac 版使用系统安装器，适用于 macOS 13 及以上的 Apple 芯片和 Intel Mac。双击下载的 PKG 并按系统提示安装。系统会将 `Toda.app` 放入「应用程序」，安装完成后为当前桌面用户启动。仅下载文件不会运行程序。安装器不添加登录项、浏览器扩展或系统插件。应用内置本机服务，启动无需终端或另装 Python。
 
 首次启动时，小队长在刘海左侧，Token 统计在右侧。没有刘海时两者合并在菜单栏中央。悬停展开面板，确认允许接入的智能体。以后可在「设置 → 通用 → 智能体接入」修改，在「设置 → 排列」切换停靠位置。右键点击小队长可退出。在没有登录用户的环境中安装后，从「应用程序 → Toda」启动。具体智能体的会话接管仍需对应的本机工具和授权。
 

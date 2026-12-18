@@ -2,6 +2,16 @@
 
 客户端匿名读取 [JessYLBYN/Toda 的 GitHub Releases](https://github.com/JessYLBYN/Toda/releases)。它在最近 30 条发布中选取含对应平台附件的最高正式版本。普通 push、草稿和预发布不触发红点。发布流程不向 Supabase 写入文件或版本记录。
 
+## 双平台公开预览
+
+在 `release.json` 中同时设置三段版本号 `version` 和正整数 `preview`。例如 1.0.2 和 1 对应标签 `v1.0.2-preview.1`。预览安装包仅放在标有 **Pre-release** 的发布页，不替换正式包，不推送给正式用户。将来从同一版本的预览升级到正式版也会提示更新。
+
+1. 在 Mac 跑 `python3 -B tools/macos/build.py --check` 和 `python3 -B tools/macos/build.py --preview`。检查产物为 `output/Toda-v1.0.2-preview.1-macOS.pkg`。保留本地测试模式与正式签名模式的区别。
+2. 推送到 main 后手动运行 [Build and test Windows installer](https://github.com/JessYLBYN/Toda/actions/workflows/windows-installer.yml)。工作流只读源码，在全新的 Windows x64 环境安装、启动和卸载。检查通过后从对应提交的运行记录取出 `Toda-Windows-x64` 里的 MSI。该流程不会自行发布软件。
+3. Windows 构建使用 Windows 2025 runner 中的 .NET Framework 4.8 编译器、WiX 3 和 Python 3.12。构建脚本固定并校验来自 Python 官方的嵌入式解释器及来自 NuGet 的 Microsoft WebView2 SDK。可在具备这些工具的 Windows x64 上手动执行 `python -B tools/windows/build.py`。安装测试脚本仅在干净的 GitHub 托管 runner 运行。
+4. 先建 GitHub 预发布草稿。上传同一源码版本的 PKG、MSI 和 SHA256SUMS.txt，核对 GitHub 的附件摘要和标题后发布，注明未签名、未公证及系统要求。以未登录状态下载复核。对正式版本，先移除 `preview`，使用正式签名流程，禁止将预览附件改名冒充正式签名包。
+5. 用 `node tools/test_notch_updates.cjs --windows`、`--macos` 和无参数分别验证更新链接。Windows 客户端只接受同一仓库下对应正式版本的 `Toda-v版本号-Windows-x64.msi`，正式签名和分发需要另行配置。
+
 ## Mac 打包与验证
 
 使用安装了 Xcode、Python 3.11+ 和 uv 的 Mac。构建时 uv 会在项目的 `.build/mac-python` 下准备固定版本的两套 CPython，应用内置通用二进制和标准库。构建脚本从当前工作区中挑选 Git 跟踪的运行文件，不会复用已有的发行 ZIP。正式构建请使用干净的发布提交。
