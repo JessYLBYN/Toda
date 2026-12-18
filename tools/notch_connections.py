@@ -141,6 +141,7 @@ class Connections:
             if (not isinstance(data, dict) or not isinstance(data["version"], str)
                     or not re.fullmatch("[a-f0-9]{32}", data["revision"])
                     or not all(valid_selection(data[k], k) for k in PERMISSIONS)
+                    or type(data.get("codexTasks", False)) is not bool
                     or not isinstance(data["since"], dict)
                     or not all(type(data["since"][k]) is int and data["since"][k] > 0 for k in data["progress"])
                     or data["language"] not in ("zh", "en")):
@@ -156,12 +157,15 @@ class Connections:
     def allowed(self):
         data = self.read()
         if data["mode"] != "settings":
-            data.update(usage=[], progress=[], since={})
+            data.update(usage=[], progress=[], since={}, codexTasks=False)
         return data
 
     def describe(self):
         state = self.read()
         result = {k: state[k] for k in ("revision", "mode", "usage", "progress", "language")}
+        # Missing on older installations. The UI may suggest it at onboarding,
+        # but the discovery worker requires explicit confirmation.
+        result["codexTasks"] = state.get("codexTasks")
         agents = []
         for key, name in AGENTS.items():
             try:
@@ -179,8 +183,11 @@ class Connections:
     def save(self, request):
         if isinstance(request, dict) and request.get("chat") == []:
             request = {k:v for k,v in request.items() if k != "chat"}
-        fields = {"revision", "version", "language", *PERMISSIONS}
+        if isinstance(request, dict):
+            request = {"codexTasks": False, **request}
+        fields = {"revision", "version", "language", "codexTasks", *PERMISSIONS}
         if (not isinstance(request, dict) or set(request) != fields
+                or type(request["codexTasks"]) is not bool
                 or request["language"] not in ("zh", "en")
                 or not all(valid_selection(request[k], k) for k in PERMISSIONS)):
             raise ValueError()

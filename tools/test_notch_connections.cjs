@@ -79,6 +79,8 @@ const assistant = (text,stamp=Date.now()) => append('.codex/sessions/a.jsonl',{t
   assert.equal(await loc('[name=chat]:checked').count(),0);
   assert.equal(await loc('[name=usage]:checked').count(),2);
   assert.equal(await loc('[name=progress]:checked').count(),0);
+  assert(await choice('codex','codexTasks').isChecked());
+  assert.equal((await settings()).codexTasks,null);
   const second=await open('dark','en-US',390,680);
   await second.locator('#connections').waitFor();
   assert(await second.locator('#connections').evaluate(e=>e.scrollWidth<=e.clientWidth && e.scrollHeight<=e.clientHeight));
@@ -94,6 +96,7 @@ const assistant = (text,stamp=Date.now()) => append('.codex/sessions/a.jsonl',{t
   await click('dismissSetup');
   await modal.waitFor({state:'hidden'});
   assert.deepEqual((await settings()).usage,[]);
+  assert.equal((await settings()).codexTasks,false);
   await second.locator('#saveSetup').click();
   await second.locator('#connectionError').waitFor();
   assert.deepEqual((await settings()).usage,[]);
@@ -102,6 +105,36 @@ const assistant = (text,stamp=Date.now()) => append('.codex/sessions/a.jsonl',{t
   await click('pet');await click('openSettings');await click('generalTab');await click('openAgents');
   await modal.waitFor();
   assert.equal(await loc('[name=usage]:checked').count(),0);
+  append('.codex/sessions/rollout-live.jsonl',{timestamp:new Date().toISOString(),ordinal:1,
+   type:'event_msg',payload:{type:'task_started',turn_id:'active'}});
+  await choice('codex','codexTasks').check();
+  await click('saveSetup');
+  await loc('#captainRail button').waitFor({state:'attached'});
+  assert.deepEqual((await settings()).progress,[]);
+  assert.deepEqual((await activity()).sources,[]);
+  assert.equal(await loc('.message').count(),0);
+  async function reopenAgents(){
+   await modal.waitFor({state:'hidden'});
+   if(await loc('#dropdown').getAttribute('aria-hidden')==='true')await click('pet');
+   if(!await loc('#generalTab').isVisible())await click('openSettings');
+   if(!await loc('#openAgents').isVisible())await click('generalTab');
+   await click('openAgents');
+   await modal.waitFor();
+  }
+  await reopenAgents();
+  await choice('codex','codexTasks').uncheck();
+  await click('saveSetup');
+  await loc('#captainRail button').waitFor({state:'detached'});
+  await reopenAgents();
+  await choice('codex','codexTasks').check();
+  await click('saveSetup');
+  await loc('#captainRail button').waitFor({state:'attached'});
+  append('.codex/sessions/rollout-live.jsonl',{timestamp:new Date().toISOString(),ordinal:2,
+   type:'event_msg',payload:{type:'task_complete',turn_id:'active'}});
+  await loc('#captainRail button').waitFor({state:'detached'});
+  await reopenAgents();
+  await choice('codex','codexTasks').uncheck();
+  console.log('PASS Codex status-only consent, running before launch, revocation, new grant and completion');
   await choice('codex','usage').check();
   await choice('codex','progress').check();
   cli('agy');

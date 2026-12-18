@@ -66,7 +66,7 @@
  }catch{}
  prefs.previewAgents=(selection)=>{
   if(selection){
-   demo={usage:selection.usage,progress:selection.progress};
+   demo={usage:selection.usage,progress:selection.progress,codexTasks:!!selection.codexTasks};
    try{localStorage.setItem(demoKey,JSON.stringify(demo))}catch{}
   }
   return demo;

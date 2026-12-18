@@ -5,7 +5,8 @@ import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
-from notch_chat import ChatBridge
+from notch_chat import ChatBridge, captain_ids
+from notch_codex_tasks import CodexTasks
 from notch_connections import Connections, Conflict, valid_selection
 from notch_display import screens
 from notch_progress import Progress
@@ -25,6 +26,9 @@ class PreviewServer(ThreadingHTTPServer):
     def __init__(self, *args, connections=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.connections = connections or Connections()
+        self.codex_tasks = CodexTasks(self.connections, captain_ids)
+        self.active_tasks = []
+        self.task_revision = 0
         self.collector = UsageCollector(self.connections.home, self.connections.env, self.connections.platform)
         self.progress = Progress(self.connections)
         self.stages = StageSummaries(self.connections)
@@ -135,6 +139,10 @@ def setup_terminal(config):
         choices[key] = state[key] if not raw else [] if raw == "-" else raw.split()
         if not valid_selection(choices[key], key):
             raise ValueError()
+    answer = input("显示 Codex 任务状态（不读取对话） / Show Codex activity, no chat (y/n, Enter to keep) > ").strip().lower()
+    if answer not in ("y", "n", ""):
+        raise ValueError()
+    choices["codexTasks"] = answer == "y" if answer else bool(state.get("codexTasks"))
     print(json.dumps(choices))
     if input("输入 yes 确认 / Type yes to save > ").strip() != "yes":
         return

@@ -25,8 +25,8 @@
   el('progressColumn').hidden=api;
   form.classList.toggle('api-view',api);
   el('permissionInfo').textContent = preview ? prefs.labels.preview : api ? window.TodaApiNote() : t(
-   '用量统计读取近 7 天的本机记录。开启聊天进度后，Toda 在本机分析新提问和回复，将进度同步到对应小队长的私聊。',
-   'Usage reads 7 days of local activity. Chat updates analyze new prompts and replies on this device and post progress to each captain’s chat.');
+   'Codex 任务清单只显示本机项目名、模型和运行时间。用量统计读取近 7 天的记录。开启聊天进度后，才会在本机分析新提问和回复。',
+   'Codex tasks show only the local project name, model and running time. Usage reads 7 days of activity. Only chat updates analyze new prompts and replies locally.');
   const notice=el('planSharingInfo');
   notice.hidden=preview||!state?.remotePlans;
   notice.textContent=notice.hidden?'':window.TodaPlanNotice();
@@ -74,11 +74,12 @@
   const selected = {};
   for (const kind of Object.keys(fields))
    selected[kind] = [...rows.querySelectorAll('input[name="'+kind+'"]:checked')].map(input=>input.value);
+  selected.codexTasks = !!rows.querySelector('input[name="codexTasks"]:checked');
   return selected;
  }
  function updateCount() {
-  const {usage,progress} = selection();
-  const n = new Set([...usage,...progress]).size;
+  const {usage,progress,codexTasks} = selection();
+  const n = new Set([...usage,...progress,...(codexTasks?['codex']:[])]).size;
   el('connectionCount').textContent = prefs.labels.selected.replace('{n}',n);
   el('cursorHelp').hidden = preview || api || (!usage.includes('cursor') && !progress.includes('cursor'));
   save.textContent = state?.mode === 'settings' ? prefs.labels.save :
@@ -123,6 +124,18 @@
    hint.textContent = labels[agent.detection]||'';
    name.append(title);
    if(!provider)name.append(hint);
+   if(agent.id==='codex'&&!provider){
+    const label=document.createElement('label'),toggle=document.createElement('input');
+    label.className='codex-task-toggle';
+    toggle.type='checkbox';toggle.name='codexTasks';toggle.value='codex';
+    toggle.setAttribute('role','switch');
+    const caption=prefs.labels.taskList;
+    toggle.setAttribute('aria-label','Codex · '+caption);
+    toggle.checked=draft?.codexTasks??data.codexTasks??
+     (fresh?installed(agent):update&&(data.usage.includes('codex')||data.progress.includes('codex')));
+    label.append(toggle,document.createElement('i'),document.createTextNode(caption));
+    name.append(label);
+   }
    row.append(name);
    for (const kind of provider?['usage']:['usage','progress']) {
     if(agent.sessionOnly&&kind==='usage'){row.append(document.createElement('span'));continue}
@@ -165,7 +178,7 @@
  }
  async function apply(skip=false) {
   if (!state || busy) return;
-  const chosen = skip ? {usage:[],progress:[]} : selection();
+  const chosen = skip ? {usage:[],progress:[],codexTasks:false} : selection();
   setBusy(true);
   error.hidden = true;
   try {

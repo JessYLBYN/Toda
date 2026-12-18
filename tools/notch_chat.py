@@ -1,4 +1,5 @@
 """Loopback-only chat and macOS notification bridge for the preview."""
+import hashlib
 import json
 import subprocess
 import re
@@ -16,8 +17,6 @@ _helpers = (_root.parents[1] / "Helpers" if _root.parent.name == "Resources"
             and _root.parents[1].name == "Contents" else _root / ".build")
 HELPER = _helpers / "Notch Chat.app/Contents/MacOS/NotchChat"
 lock = Lock()
-active_tasks = None
-task_revision = None
 captain_ids = {p.name for p in (Path(__file__).resolve().parents[1] /
                "assets/notch/captain-motion-01").glob("[0-9][0-9]-*") if p.is_dir()}
 
@@ -55,7 +54,10 @@ class ChatBridge:
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # A closing panel may cancel an in-flight settings or inbox poll.
 
     def chat_local(self):
         port = self.server.server_port
@@ -121,16 +123,21 @@ class ChatBridge:
                                                 name=bridge.task["title"], online=bridge.online,
                                                 handoff=bridge.task["agentId"] if manual else None) if visible else None)
             return self.chat_snapshot(result)
+        config = self.server.connections
+        permissions = config.allowed()
         with lock:
             result = store.read(after, thread)
             if self.headers.get("X-Toda-Routes") == "1":
                 result["localSenders"] = sorted(tag for tag in self.server.local_senders if not thread or tag == thread)
-            tasks = active_tasks or []
-            if active_tasks is not None:
-                result.update(tasks=[t for t in tasks if not thread or
-                              thread == "Captain-" + str(int(t["captainId"][:2]))], taskRevision=task_revision)
-        config = self.server.connections
-        permissions = config.allowed()
+            manual = self.server.active_tasks
+            revision = self.server.task_revision
+        tasks = self.server.codex_tasks.snapshot(permissions, manual)
+        # Keep source session IDs inside the service. Only the opaque turn ID
+        # goes to the UI. A stable revision avoids resetting animations on poll.
+        visible = [{k:v for k,v in t.items() if k != "sessionId"} for t in tasks
+                   if not thread or thread == "Captain-" + str(int(t["captainId"][:2]))]
+        signature = hashlib.sha256(json.dumps([revision, visible], sort_keys=True).encode()).hexdigest()
+        result.update(tasks=visible, taskRevision=signature)
         if permissions["progress"]:
             self.server.progress.request(self.store(), tasks)
         self.chat_snapshot(result)
@@ -144,7 +151,6 @@ class ChatBridge:
         self.chat_request(self.chat_write)
 
     def chat_write(self):
-        global active_tasks, task_revision
         if self.path == "/chat/provider" and (
                 "Origin" not in self.headers or self.headers.get("Transfer-Encoding")
                 or self.headers.get("Sec-Fetch-Site") == "cross-site"
@@ -195,9 +201,10 @@ class ChatBridge:
                     return self.chat_json(400, {})
             store = self.store()
             with lock:
-                for message in task_updates(active_tasks, tasks):
+                previous = self.server.active_tasks if self.server.task_revision else None
+                for message in task_updates(previous, tasks):
                     store.append(message)
-                active_tasks, task_revision = tasks, uuid4().hex
+                self.server.active_tasks, self.server.task_revision = tasks, uuid4().hex
             return self.chat_json(200, {"status":"ok"})
         if self.path == "/chat/inbox":
             # Never downgrade a draft for a disconnected agent to a local receipt.

@@ -131,11 +131,12 @@ class ConnectionsTest(unittest.TestCase):
         self.assertFalse(offline.describe()["remotePlans"])
 
     def test_headless_setup_needs_confirmation(self):
-        with patch("builtins.input",side_effect=["codex","claude","no"]), patch("builtins.print"):
+        with patch("builtins.input",side_effect=["codex","claude","y","no"]), patch("builtins.print"):
             setup_terminal(self.cfg)
         self.assertFalse(self.cfg.path.exists())
-        with patch("builtins.input",side_effect=["codex cline","claude","yes"]), patch("builtins.print"):
+        with patch("builtins.input",side_effect=["codex cline","claude","y","yes"]), patch("builtins.print"):
             setup_terminal(self.cfg)
+        self.assertTrue(self.cfg.allowed()["codexTasks"])
         self.assertEqual(self.cfg.allowed()["usage"],["codex","cline"])
         self.assertEqual(self.cfg.allowed()["progress"],["claude"])
 
