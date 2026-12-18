@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import patch
 import zipfile
 
 from build_toda_release import runtime
-from publish_toda import REPO, release_info, sync
+from publish_toda import REPO, release_info, verify_assets
 
 
 class Publishing(unittest.TestCase):
@@ -25,16 +25,9 @@ class Publishing(unittest.TestCase):
                           digest="sha256:"+self.sha)
         self.event = dict(action="published",repository=dict(full_name=REPO),release=dict(
             tag_name="v1.0.2", draft=False, prerelease=False, assets=[self.asset], body="更新说明"))
-        self.client = Mock()
 
-    def test_release_only_after_verified_upload(self):
-        self.client.post.side_effect=[dict(sha256=self.sha),dict(version="1.0.2")]
-        sync(self.path,self.event,self.manifest,self.client)
-        stage, publish = self.client.post.call_args_list
-        self.assertEqual(stage.args,("/stage/1.0.2/"+self.sha,self.path.read_bytes()))
-        self.assertEqual(publish.args[0],"/publish/1.0.2")
-        self.assertEqual(json.loads(publish.args[1]),dict(
-            bytes=self.asset["size"],sha256=self.sha,parts=[self.sha],notes="更新说明"))
+    def test_read_only_verification(self):
+        verify_assets(self.path, self.event, self.manifest)
 
     def test_wrong_release_and_bad_asset(self):
         for field,value in (("draft",True),("prerelease",True),("tag_name","v1.0.3"),
@@ -45,14 +38,27 @@ class Publishing(unittest.TestCase):
                 release_info(event,self.manifest)
         self.asset["digest"]="sha256:"+"0"*64
         with self.assertRaises(SystemExit):
-            sync(self.path,self.event,self.manifest,self.client)
-        self.client.post.assert_not_called()
+            verify_assets(self.path,self.event,self.manifest)
 
-    def test_failed_chunk_never_announced(self):
-        self.client.post.return_value=dict(sha256="0"*64)
+    @patch("publish_toda.subprocess.run")
+    def test_installer_and_portable_checked_together(self, run):
+        mac = self.path.with_name("Toda-v1.0.2-macOS.pkg")
+        mac.write_bytes(b"installer")
+        digest = hashlib.sha256(mac.read_bytes()).hexdigest()
+        asset = dict(name=mac.name, size=mac.stat().st_size, state="uploaded", digest="sha256:"+digest)
+        self.event["release"]["assets"].append(asset)
+        verify_assets(self.path, self.event, self.manifest)
+        self.assertEqual(run.call_args.args[0][-2:], [str(mac),"1.0.2"])
+        asset["digest"] = None
         with self.assertRaises(SystemExit):
-            sync(self.path,self.event,self.manifest,self.client)
-        self.assertEqual(self.client.post.call_count,1)
+            verify_assets(self.path, self.event, self.manifest)
+        run.assert_called_once()
+
+    def test_local_installer_cannot_publish(self):
+        self.event["release"]["assets"].append(dict(name="Toda-v1.0.2-macOS-local.pkg",
+                                                     size=123, state="uploaded"))
+        with self.assertRaises(SystemExit):
+            verify_assets(self.path, self.event, self.manifest)
 
     def test_allowlist(self):
         for path in (".env",".git/config","tools/publish_toda.py","output/history.toda.jsonl",

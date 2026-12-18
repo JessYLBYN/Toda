@@ -1,30 +1,46 @@
 # 发布 Toda
 
-在私有仓库 `JessYLBYN/Toda` 中发布带分发包的正式 Release 后，GitHub Actions 将分发包和更新说明同步到 `Toda_languages`。只有同步成功且版本高于本机版本，用户才会看到更新红点。
+客户端匿名读取 [JessYLBYN/Toda 的 GitHub Releases](https://github.com/JessYLBYN/Toda/releases)。它在最近 30 条发布中选取含对应平台附件的最高正式版本。普通 push、草稿和预发布不触发红点。发布流程不向 Supabase 写入文件或版本记录。
 
-## 发布步骤
+## Mac 打包与验证
 
-1. 在 `release.json` 里填写三段数字版本号，例如 `1.0.2`，提交并推送到 main。在干净的同一提交上运行下面的命令。
-2. 检查 `output/Toda-v1.0.2.zip` 并在新目录解压试运行。脚本只打包 Git 已跟踪的运行文件。它会拒绝覆盖同名文件。把旧包移到其他目录后才可重新打包。
-3. 在 [GitHub Releases](https://github.com/JessYLBYN/Toda/releases) 新建草稿，选择同一提交，标签用 `v1.0.2`。上传上一步生成的 ZIP，等待上传完成。正文填写面向用户的更新说明，最多 4000 个字符。**正文和运行包会公开给持有链接的人**，请检查是否有内部信息。运行包包含 Python 和前端运行代码、动画资源，需要用户本机有 Python 3.9 或更高版本。
-4. 确认附件名称、标签、包内版本相符，关闭预发布选项并正式发布。请勿上传完整仓库压缩包。普通 push、单独建标签、保存草稿、预发布及编辑已有 Release 均不会同步。
-5. 等待 [Toda production updates](https://github.com/JessYLBYN/Toda/actions/workflows/toda-release.yml) 成功。打开[线上更新接口](https://vkisnrblwxfbebnzqzwy.supabase.co/functions/v1/toda-updates)，核对版本、说明、下载地址和 SHA-256。下载后运行 `shasum -a 256 Toda-v1.0.2.zip` 与打包输出比对。用上一版在「设置 → 通用 → 软件更新」检查三个红点。用新版重启服务确认红点消失。
+使用安装了 Xcode、Python 3.11+ 和 uv 的 Mac。构建时 uv 会在项目的 `.build/mac-python` 下准备固定版本的两套 CPython，应用内置通用二进制和标准库。构建脚本从当前工作区中挑选 Git 跟踪的运行文件，不会复用已有的发行 ZIP。正式构建请使用干净的发布提交。
+
+```sh
+python3 -B tools/macos/build.py --check
+python3 -B tools/macos/build.py --pkg
+node tools/test_notch_updates.cjs --macos
+```
+
+`--check` 使用独立目录测试有无刘海、首次确认、四边展开和收起。`--pkg` 生成 `output/Toda-v版本号-macOS-local.pkg`，自动解包检查安装位置、脚本、版本、CPU 架构和内置服务。测试包使用本地临时应用签名，安装器未签名，不可对外发布。构建不会安装或替换当前应用。
+
+正式包使用同一开发团队的 [Developer ID Application 和 Developer ID Installer](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) 证书，并在钥匙串中预先配置 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)凭据。以下命令会将安装包提交给 Apple。参数只传证书显示名称和钥匙串配置名称，勿传密码或私钥。
+
+```sh
+python3 -B tools/macos/build.py --release \
+  --app-identity "$APP_SIGNING_IDENTITY" \
+  --installer-identity "$INSTALLER_SIGNING_IDENTITY" \
+  --notary-profile "$NOTARY_PROFILE_NAME"
+```
+
+仅使用通过签名、公证、票据装订和 Gatekeeper 检查的 `output/Toda-v版本号-macOS.pkg`。用干净的 Mac 测试首次安装和覆盖升级。检查安装器要求退出已运行的 Toda，安装至「应用程序」后只启动一次，未确认接入前不读取使用记录。安装到离线卷或无桌面用户时不自动打开。核实 Dock、浏览器和登录项中没有多余入口。应用保留用户选择的停靠边。
+
+## GitHub 发布步骤
+
+1. 在 `release.json` 写入新版本号，例如 `1.0.2`，提交并推送到 main。用同一提交运行以下检查并构建便携版。发布 Mac 应用时，另按上节生成正式安装包。
 
 ```sh
 python3 -B -m unittest discover -s tools -p 'test_*.py'
 node tools/test_notch_updates.cjs
-deno test --no-lock tools/test_toda_release.ts
+node tools/test_notch_updates.cjs --macos
 python3 -B tools/build_toda_release.py
 ```
 
-## 联通测试与故障处理
+2. 在 [GitHub Releases](https://github.com/JessYLBYN/Toda/releases) 新建草稿，选择相同提交，标签用 `v1.0.2`。上传 `Toda-v1.0.2.zip` 和同版本的 `Toda-v1.0.2-macOS.pkg`。只有 ZIP 时，Mac 用户仍会看到最近一次有正式安装包的版本。不要上传本地测试包、用户数据或工作区备份。
+3. 核对附件名称和版本，确认附件上传完整且正文可公开。关闭预发布选项，正式发布。**正式发布后附件立即对外可见。** [验证工作流](https://github.com/JessYLBYN/Toda/actions/workflows/toda-release.yml) 仅校验附件，不负责阻止错误发布或回滚。带安装包的版本使用 macOS runner 验证公证和签名。
+4. 匿名访问 [GitHub 发布列表](https://api.github.com/repos/JessYLBYN/Toda/releases?per_page=30)，确认 GitHub 已为每个附件生成 SHA-256。下载链接必须指向同一仓库、同一标签和相符文件名，例如 `https://github.com/JessYLBYN/Toda/releases/download/v1.0.2/Toda-v1.0.2-macOS.pkg`。对比下载后的 `shasum -a 256` 和 GitHub 摘要。用上一版检查「设置 → 通用 → 软件更新」三处红点，安装新版后再次检查。
+5. GitHub 接口暂时不可用或触发限速时，用户可从 Releases 页面手动下载。本次运行内已确认的更新会保留，失败后等待 15 分钟自动重试。
 
-- 在工作流页面选择 main 并点击 Run workflow，只验证 GitHub OIDC 身份和数据库读取，不上传文件或写版本。首次正式发布前，更新接口返回 `{"release":null}`。
-- 脚本通过 GitHub 的临时身份发版，无需在仓库中配置 Supabase 管理密钥。只读取当前 Release 中指定的 ZIP，验证版本、大小、允许的路径、压缩包完整性和 GitHub 提供的摘要。
-- 分发包上限为 512 MiB。发布时切成 5 MiB 的块写入私有桶，每块回读核验后才写版本记录。同一版本不能替换。只选数值最高的版本，补发旧版不会回退。请关注 Supabase 的存储与下载流量，旧版本和未完成上传的块不会自动删除。
-- 网络中断可在 Actions 重跑失败任务。若原发布事件没有正确附件或内容有误，修正后发布新的正式版本。删除 GitHub Release 不会撤销 Supabase 的记录。紧急撤回需在 Supabase 中单独处理该版本，切勿清空共享存储桶。
-- 安装过旧版 GitHub 检查逻辑的用户，需要手动更新一次。当前下载方式是解压运行，无静默安装。HTML 离线演示不检查更新。
+## 旧版迁移
 
-## 服务端配置
-
-`supabase/migrations` 中的 SQL 仅适用于首次创建版本表。Storage 使用名为 `toda-releases` 的私有桶，无匿名写入策略。仅 `toda-updates` 函数关闭旧式网关 JWT 校验，以便匿名读取已发布信息和按版本下载。发版写入由函数验证 GitHub 的签名、签发方、受众、有效期、所有者 ID、仓库、事件、标签和工作流路径。变更项目或仓库时同时核对客户端、工作流、发布脚本和函数中的固定地址与身份条件。
+已发布的 v1.0.1 便携包和旧式本机启动器仍读取原更新源，首次迁移需从 GitHub 手动安装新版本。不要用新文件覆盖已发布的同版本附件。仓库中旧版更新函数和数据库迁移仅保留为历史兼容资料，不参与新版本分发。多语言数据独立维护。

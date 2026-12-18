@@ -1,0 +1,39 @@
+html,body,#desktopScene {
+  width:100%;height:100%;margin:0;overflow:hidden;background:transparent!important;
+  zoom:1!important;overscroll-behavior:none;
+}
+#desktopScene>.bar {display:none}
+#notch:not([data-dock]) #captainRail button {height:var(--bar-height)}
+#notch[data-joined]:not([data-dock]) .island {grid-template-columns:32px max-content}
+#notch[data-joined]:not([data-dock]) #pet {cursor:pointer}
+#notch[data-joined]:not([data-dock]) #captainRail:empty ~ .island #pet::before,
+#notch[data-dock] #pet::before {display:none}
+#todaIdle {width:24px;height:24px;pointer-events:none;display:block;object-fit:contain}
+#notch:not([data-dock]):not([data-joined]) #todaIdle {
+  position:absolute;right:100%;width:32px;height:100%;padding:3px;border-radius:0 0 0 10px;background:var(--island-color)
+}
+#notch:has(#captainRail:not(:empty)) #todaIdle,
+#notch:has(>.drop[aria-hidden=false]) #todaIdle {display:none}
+#notch[data-dock] #todaIdle {position:absolute;left:var(--head-x);top:var(--head-y);width:32px;height:32px;transform:translate(-50%,-50%)}
+#notch[data-dock=bottom] {--lift:var(--native-bottom)!important}
+#notch[data-dock=bottom] :is(.island,#captainRail) {transition:none}
+#dropdown {max-height:calc(100vh - var(--native-bar) - 16px);max-width:calc(100vw - 16px)}
+#connections::backdrop {background:transparent}
+html:not([data-setup]) #connections[open] {visibility:hidden}
+html[data-setup] #desktopScene {opacity:0}
+html[data-setup] #connections[open] {
+  color-scheme:dark;--panel-text:#f7f7f9;--panel-muted:#b5b5bc;--panel-link:#91c8ff;
+  --panel-rule:#ffffff24;--line:#ffffff24;--panel-selected:#ffffff26;--secondary:#b5b5bc;
+  position:fixed;inset:0 auto auto 50%;transform:translateX(-50%);margin:0;
+  border:0;border-radius:0 0 24px 24px;padding:var(--native-bar) 0 0;
+  background:#050505;color:var(--panel-text);width:min(630px,100vw);overflow:hidden;
+}
+#connections #connectForm {max-height:min(535px,100vh - var(--native-bar) - 16px)}
+html[data-setup][data-edge=left] #connections[open],
+html[data-setup][data-edge=right] #connections[open] {
+  inset:50% auto auto 0;transform:translateY(-50%);padding:0;border-radius:0 24px 24px 0
+}
+html[data-setup][data-edge=right] #connections[open] {left:auto;right:0;border-radius:24px 0 0 24px}
+html[data-setup][data-edge=bottom] #connections[open] {
+  inset:auto auto var(--native-bottom) 22px;transform:none;padding:0;border-radius:24px 24px 0 0
+}

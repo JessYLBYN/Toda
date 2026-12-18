@@ -2,6 +2,9 @@
 // desktop scenes explicitly simulate a screen and never contact a service.
 (() => {
  const notch=document.getElementById('notch');
+ // The native host owns the physical screen. WKWebView's outer dimensions
+ // describe a cropped panel and cannot identify the monitor or its cutout.
+ if(Array.isArray(window.todaScreen))return;
  function apply(gap){
   notch.toggleAttribute('data-joined',!gap);
   if(gap)notch.style.setProperty('--cutout',gap);

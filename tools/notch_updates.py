@@ -9,10 +9,11 @@ import time
 
 
 MANIFEST = Path(__file__).resolve().parents[1] / "release.json"
-HOST = "vkisnrblwxfbebnzqzwy.supabase.co"
-ENDPOINT = "/functions/v1/toda-updates"
+REPOSITORY = "JessYLBYN/Toda"
+HOST = "api.github.com"
+ENDPOINT = f"/repos/{REPOSITORY}/releases?per_page=30"
 VERSION = re.compile(r"v?(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}")
-MAX_BYTES = 32 * 1024
+MAX_BYTES = 2 * 1024 * 1024
 CHECK_INTERVAL = 6 * 3600
 RETRY_INTERVAL = 15 * 60
 MANUAL_INTERVAL = 60
@@ -23,38 +24,60 @@ def version(value):
         return tuple(map(int, value.removeprefix("v").split(".")))
 
 
-def download_url(number):
-    return f"https://{HOST}{ENDPOINT}/download/Toda-v{number}.zip"
+def download_url(number, macos=False):
+    suffix = "-macOS.pkg" if macos else ".zip"
+    return f"https://github.com/{REPOSITORY}/releases/download/v{number}/Toda-v{number}{suffix}"
 
 
-def latest():
-    # Fixed public endpoint. No GitHub, user, or project credentials are sent.
+def select_release(releases, macos=False):
+    """Find the highest stable tag with a complete asset for this platform."""
+    if not isinstance(releases, list):
+        raise ValueError()
+    best = None
+    for release in releases:
+        if not isinstance(release, dict):
+            raise ValueError()
+        tag = release.get("tag_name")
+        if (release.get("draft") is not False or release.get("prerelease") is not False
+                or not release.get("published_at") or not version(tag) or not tag.startswith("v")):
+            continue
+        number = tag[1:]
+        url = download_url(number, macos)
+        assets = release.get("assets")
+        if not isinstance(assets, list):
+            raise ValueError()
+        matching = [a for a in assets if isinstance(a, dict) and a.get("name") == url.rsplit("/", 1)[1]
+                    and a.get("state") == "uploaded"]
+        if not matching:
+            continue
+        asset = matching[0]
+        digest = asset.get("digest")
+        if (len(matching) != 1 or asset.get("browser_download_url") != url
+                or type(asset.get("size")) is not int or asset["size"] < 1
+                or not isinstance(digest, str) or not re.fullmatch("sha256:[0-9a-f]{64}", digest)):
+            raise ValueError()
+        notes = release.get("body") or ""
+        if not isinstance(notes, str):
+            raise ValueError()
+        if best is None or version(number) > version(best["latest"]):
+            best = dict(latest=number, url=url, notes=notes.strip()[:4000] or "Toda " + tag,
+                        sha256=digest[7:])
+    return best
+
+
+def latest(macos=False):
+    # No user credentials or repository names from the UI. Never follow redirects.
     conn = http.client.HTTPSConnection(HOST, timeout=6)
     try:
-        conn.request("GET", ENDPOINT, headers={"Accept": "application/json", "User-Agent": "Toda-Update"})
+        conn.request("GET", ENDPOINT,
+                     headers={"Accept": "application/vnd.github+json", "User-Agent": "Toda-Update"})
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError()
         raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise ValueError()
-        body = json.loads(raw)
-        if not isinstance(body, dict) or "release" not in body:
-            raise ValueError()
-        release = body["release"]
-        if release is None:
-            return None  # No finished production release yet.
-        if not isinstance(release, dict):
-            raise ValueError()
-        number = release.get("version")
-        notes = release.get("notes")
-        digest = release.get("sha256")
-        if (not version(number) or number.startswith("v")
-                or release.get("download_url") != download_url(number)
-                or not isinstance(notes, str) or not 1 <= len(notes.strip()) <= 4000
-                or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)):
-            raise ValueError()
-        return dict(latest=number, url=download_url(number), notes=notes, sha256=digest)
+        return select_release(json.loads(raw), macos)
     finally:
         conn.close()
 
@@ -70,6 +93,7 @@ class Updates:
         env = os.environ if env is None else env
         # Preserve the old explicit offline switch without accepting arbitrary hosts.
         self.enabled = env.get("TODA_RELEASE_REPOSITORY") != ""
+        self.macos = env.get("TODA_MAC_APP") == "1"
         self.current = metadata.get("version")
         self.lock = threading.Lock()
         self.checked = None
@@ -96,7 +120,7 @@ class Updates:
                 if time.monotonic() - self.checked < (MANUAL_INTERVAL if manual else interval):
                     return self.result
             try:
-                release = latest()
+                release = latest(self.macos)
                 if release and version(release["latest"]) > installed:
                     self.result = dict(info, status="available", **release)
                 else:

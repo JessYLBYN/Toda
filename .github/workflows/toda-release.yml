@@ -1,26 +1,20 @@
-name: Toda production updates
+name: Validate Toda release
 
 on:
   release:
     types: [published]
-  workflow_dispatch: {}  # Read-only check on main, never publishes.
 
 permissions:
   contents: read
-  id-token: write
-
-concurrency:
-  group: toda-production-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
-  sync:
+  verify:
     if: >-
       github.repository == 'JessYLBYN/Toda' &&
-      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-       (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease))
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+      !github.event.release.draft && !github.event.release.prerelease
+    # Only Mac installer releases require Apple's signature and notarization tools.
+    runs-on: ${{ contains(join(github.event.release.assets.*.name, ','), '.pkg') && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,7 +23,9 @@ jobs:
           sparse-checkout: |
             /release.json
             /tools/publish_toda.py
-      - name: Verify identity or sync the explicitly attached distribution ZIP
+            /tools/macos/verify_pkg.py
+            /tools/macos/postinstall
+      - name: Verify uploaded GitHub assets without publishing
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/publish_toda.py

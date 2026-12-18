@@ -29,10 +29,17 @@ class ReleaseChecks(unittest.TestCase):
         self.response.status = 200
         self.release()
 
+    @staticmethod
+    def listing(number="0.10.0", macos=False, **extra):
+        url = download_url(number, macos)
+        asset = dict(name=url.split("/")[-1], browser_download_url=url, state="uploaded",
+                     size=150, digest="sha256:" + "a"*64)
+        asset.update(extra)
+        return dict(tag_name="v"+number, draft=False, prerelease=False,
+                    published_at="2026-12-18T12:00:00Z", body="修复显示问题", assets=[asset])
+
     def release(self, number="0.10.0", **extra):
-        body = dict(version=number, notes="修复显示问题", download_url=download_url(number), sha256="a"*64)
-        body.update(extra)
-        self.response.read.return_value = json.dumps({"release": body}).encode()
+        self.response.read.return_value = json.dumps([self.listing(number, **extra)]).encode()
 
     def test_numeric_versions_and_fixed_target(self):
         result = self.checker.check()
@@ -40,22 +47,38 @@ class ReleaseChecks(unittest.TestCase):
             url=download_url("0.10.0"),notes="修复显示问题",sha256="a"*64))
         self.https.assert_called_once_with(HOST,timeout=6)
         self.conn.request.assert_called_once_with("GET",ENDPOINT,
-            headers={"Accept":"application/json","User-Agent":"Toda-Update"})
+            headers={"Accept":"application/vnd.github+json","User-Agent":"Toda-Update"})
         self.conn.close.assert_called_once()
         for number in ("0.9.9","0.9.8","0.8.10"):
             self.release(number)
             self.assertEqual(Updates(self.manifest,{}).check(),dict(current="0.9.9",status="current"))
-        self.response.read.return_value=b'{"release":null}'
+        self.response.read.return_value=b'[]'
         self.assertEqual(Updates(self.manifest,{}).check()["status"],"current")
 
-    def test_never_flags_preview_or_invalid_payloads(self):
-        for number, extra in [("2.0.0",dict(download_url="https://untrusted.invalid/")),
-                ("2.0.0",dict(download_url=download_url("2.1.0"))),("2.0.0",dict(sha256="")),
-                ("2.0.0",dict(notes=" ")), ("2.0.0-beta",{}),("1.2.3/../../x",{}),
-                ("01.1.1",{}),("v1.0.0",{}),(None,{})]:
-            self.release(number,**extra)
+    def test_platform_assets_and_numeric_order(self):
+        releases = [self.listing("2.3.0"),self.listing("2.1.2",True),self.listing("2.2.0",True)]
+        self.response.read.return_value = json.dumps(releases).encode()
+        self.assertEqual(self.checker.check()["url"],download_url("2.3.0"))
+        result = Updates(self.manifest, {"TODA_MAC_APP":"1"}).check()
+        self.assertEqual(result["url"],"https://github.com/JessYLBYN/Toda/releases/download/v2.2.0/Toda-v2.2.0-macOS.pkg")
+        self.release()
+        self.assertEqual(Updates(self.manifest, {"TODA_MAC_APP":"1"}).check()["status"], "current")
+
+    def test_skip_previews_and_unfinished_assets(self):
+        row = self.listing()
+        for changes in (dict(draft=True),dict(prerelease=True),dict(published_at=None),
+                        dict(assets=[]),dict(tag_name="v1.0.2-beta"),dict(tag_name="01.0.0"),
+                        dict(assets=[dict(row["assets"][0],state="new")])):
+            self.response.read.return_value = json.dumps([dict(row,**changes)]).encode()
+            self.assertEqual(Updates(self.manifest,{}).check()["status"],"current")
+
+    def test_never_flags_invalid_payloads(self):
+        for extra in [dict(browser_download_url="https://untrusted.invalid/"),
+                      dict(browser_download_url=download_url("2.1.0")),
+                      dict(digest=""),dict(size=0),dict(digest="sha256:"+"A"*64)]:
+            self.release("2.0.0",**extra)
             self.assertEqual(Updates(self.manifest,{}).check()["status"], "unavailable")
-        for payload in (b'{}',b'[]',b'{"release":{}}',b'x'*33000):
+        for payload in (b'{}',b'[null]',b'{"release":{}}',b' '*2100000+b'[]'):
             self.response.read.return_value=payload
             self.assertEqual(Updates(self.manifest,{}).check()["status"], "unavailable")
         self.release()

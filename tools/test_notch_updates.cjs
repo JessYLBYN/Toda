@@ -4,6 +4,8 @@ const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {createInterface}=require('node:readline');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),home=fs.mkdtempSync(path.join(os.tmpdir(),'toda-update-'));
+const macOS=process.argv.includes('--macos');
+const download='https://github.com/JessYLBYN/Toda/releases/download/v1.0.2/Toda-v1.0.2'+(macOS?'-macOS.pkg':'.zip');
 const fixture=`
 from pathlib import Path
 import sys
@@ -18,10 +20,11 @@ cfg.save(dict(revision="",version="test",usage=[],progress=[],language="zh"))
 with PreviewServer(('127.0.0.1',0),Quiet,connections=cfg) as server:
  server.chat_db=cfg.home/'messages.db'
  server.updates.current='1.0.1'
- notch_updates.latest=lambda:dict(latest='1.0.2',url=notch_updates.download_url('1.0.2'),notes='修复显示问题',sha256='a'*64)
+ server.updates.macos=sys.argv[2]=='macos'
+ notch_updates.latest=lambda macos:dict(latest='1.0.2',url=notch_updates.download_url('1.0.2',macos),notes='修复显示问题',sha256='a'*64)
  print(server.server_port,flush=True)
  server.serve_forever()`;
-const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore','pipe','inherit']});
+const server=spawn('python3',['-B','-c',fixture,home,macOS?'macos':'portable'],{cwd:root,stdio:['ignore','pipe','inherit']});
 (async()=>{
  let browser;
  try{
@@ -31,13 +34,14 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
   browser=await chromium.launch({channel:'chrome',headless:true});
   const context=await browser.newContext({viewport:{width:1512,height:982},locale:'zh-CN',deviceScaleFactor:2,reducedMotion:'reduce'});
   const page=await context.newPage();
+  if(macOS)await page.addInitScript(()=>{window.todaScreen=[30,206,0]});
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(6500);
   let link='',mode='live',calls=[];
   await context.route('**/*',async route=>{
    const req=route.request();
    if(!req.url().startsWith(host+'/')){
-    if(req.url()==='https://vkisnrblwxfbebnzqzwy.supabase.co/functions/v1/toda-updates/download/Toda-v1.0.2.zip')link=req.url();
+    if(req.url()===download)link=req.url();
     else errors.push(req.url());
     return route.fulfill({status:200,body:'test'});
    }
@@ -60,12 +64,12 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
   assert.equal(await $('softwareUpdate').getAttribute('title'),'修复显示问题');
   assert.equal(await $('releaseArrow').isVisible(),true);
   const dir=path.join(root,'output/playwright/checks');fs.mkdirSync(dir,{recursive:true});
-  await $('dropdown').screenshot({path:path.join(dir,'software-update.png')});
+  await $('dropdown').screenshot({path:path.join(dir,macOS?'software-update-mac.png':'software-update.png')});
   const popupPromise=context.waitForEvent('page');
   await click('softwareUpdate');
   const popup=await popupPromise;
   await popup.waitForLoadState();
-  assert.equal(link,'https://vkisnrblwxfbebnzqzwy.supabase.co/functions/v1/toda-updates/download/Toda-v1.0.2.zip');
+  assert.equal(link,download);
   assert.equal(await popup.evaluate(()=>!!window.opener),false);
   await popup.close();
   await hasDots(3);

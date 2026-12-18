@@ -11,7 +11,10 @@ from urllib.parse import parse_qs, urlsplit
 from notch_chat_store import ChatError, ChatStore, DEFAULT_DB, MAX_REQUEST
 from notch_stages import plan
 
-HELPER = Path(__file__).resolve().parents[1] / ".build/Notch Chat.app/Contents/MacOS/NotchChat"
+_root = Path(__file__).resolve().parents[1]
+_helpers = (_root.parents[1] / "Helpers" if _root.parent.name == "Resources"
+            and _root.parents[1].name == "Contents" else _root / ".build")
+HELPER = _helpers / "Notch Chat.app/Contents/MacOS/NotchChat"
 lock = Lock()
 active_tasks = None
 task_revision = None

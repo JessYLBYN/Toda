@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Toda</title>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <volume-check>
+    <allowed-os-versions><os-version min="13.0"/></allowed-os-versions>
+  </volume-check>
+  <choices-outline><line choice="toda"/></choices-outline>
+  <choice id="toda" title="Toda" visible="false"><pkg-ref id="local.toda.desktop.pkg"/></choice>
+  <pkg-ref id="local.toda.desktop.pkg" onConclusion="none">Toda-component.pkg</pkg-ref>
+  <pkg-ref id="local.toda.desktop.pkg">
+    <must-close><app id="local.toda.desktop"/></must-close>
+  </pkg-ref>
+</installer-gui-script>
