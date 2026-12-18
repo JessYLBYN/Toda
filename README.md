@@ -19,7 +19,7 @@ python3 tools/notch_usage.py
 - [接管原任务会话](tools/notch_notify/README.md)说明各智能体支持的发送、确认和回复方式。
 - [任务进度](tools/notch_notify/active-tasks.md)说明如何提供步骤和当前节点。可选摘要服务只处理已授权的计划步骤。
 - [用量与隐私](tools/notch_notify/usage.md)说明各来源的计数范围、权限和离线导入方式。密钥不应提交到 Git。
-- [软件更新](tools/notch_notify/README.md#软件更新)使用 GitHub 的正式发布记录。当前源码仓库为私有仓库，向其他用户分发时需指定公开的发布仓库。普通提交不会触发更新提示。
+- [软件更新](tools/notch_notify/README.md#软件更新)读取 Supabase 中已完成分发的正式版。GitHub 仓库保持私有，用户无需登录。普通提交、草稿和预发布不会触发更新提示。发布者请看[发布流程](RELEASING.md)。
 
 ## 开发与验证
 

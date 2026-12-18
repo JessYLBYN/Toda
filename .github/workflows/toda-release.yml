@@ -1,0 +1,35 @@
+name: Toda production updates
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {}  # Read-only check on main, never publishes.
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: toda-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.repository == 'JessYLBYN/Toda' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /release.json
+            /tools/publish_toda.py
+      - name: Verify identity or sync the explicitly attached distribution ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish_toda.py

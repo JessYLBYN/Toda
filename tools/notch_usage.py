@@ -85,7 +85,8 @@ class Preview(ChatBridge, SimpleHTTPRequestHandler):
             mode = self.headers.get("X-Toda-Update")
             if not self.usage_local() or mode not in ("check", "refresh"):
                 return self.send_error(403)
-            self.chat_json(200, self.server.updates.check(manual=mode == "refresh"))
+            result = self.server.updates.check(manual=mode == "refresh")
+            self.chat_json(200, dict(result, nextCheck=self.server.updates.next_check()))
         elif path == "/display.json":
             if not self.usage_local() or self.headers.get("X-Toda-Usage") != "1":
                 return self.send_error(403)

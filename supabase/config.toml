@@ -1,0 +1,5 @@
+project_id = "toda"
+
+# GET is anonymous. Writes require a verified GitHub Actions identity.
+[functions.toda-updates]
+verify_jwt = false

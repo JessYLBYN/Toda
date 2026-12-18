@@ -1,4 +1,4 @@
-"""Update checks use isolated manifests and mocked GitHub responses."""
+"""Update checks use isolated manifests and mocked public production responses."""
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 import json
@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from notch_connections import Connections
-from notch_updates import Updates, CHECK_INTERVAL, RETRY_INTERVAL, MANUAL_INTERVAL
+from notch_updates import HOST, ENDPOINT, download_url, Updates, CHECK_INTERVAL, RETRY_INTERVAL, MANUAL_INTERVAL
 from notch_usage import Preview, PreviewServer
 
 
@@ -19,7 +19,7 @@ class ReleaseChecks(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.manifest = self.root / 'release.json'
-        self.manifest.write_text('{"version":"0.9.9","repository":"sample/Toda"}')
+        self.manifest.write_text('{"version":"0.9.9"}')
         self.checker = Updates(self.manifest, {})
         https = patch("notch_updates.http.client.HTTPSConnection")
         self.https = https.start()
@@ -29,38 +29,43 @@ class ReleaseChecks(unittest.TestCase):
         self.response.status = 200
         self.release()
 
-    def release(self, tag="v0.10.0", **extra):
-        body = dict(tag_name=tag, draft=False, prerelease=False, html_url="https://untrusted.invalid")
+    def release(self, number="0.10.0", **extra):
+        body = dict(version=number, notes="修复显示问题", download_url=download_url(number), sha256="a"*64)
         body.update(extra)
-        self.response.read.return_value = json.dumps(body).encode()
+        self.response.read.return_value = json.dumps({"release": body}).encode()
 
     def test_numeric_versions_and_fixed_target(self):
         result = self.checker.check()
         self.assertEqual(result,dict(current="0.9.9",status="available",latest="0.10.0",
-            url="https://github.com/sample/Toda/releases/tag/v0.10.0"))
-        self.https.assert_called_once_with("api.github.com",timeout=6)
-        self.conn.request.assert_called_once_with("GET","/repos/sample/Toda/releases/latest",
-            headers={"Accept":"application/vnd.github+json","User-Agent":"Toda-Update"})
+            url=download_url("0.10.0"),notes="修复显示问题",sha256="a"*64))
+        self.https.assert_called_once_with(HOST,timeout=6)
+        self.conn.request.assert_called_once_with("GET",ENDPOINT,
+            headers={"Accept":"application/json","User-Agent":"Toda-Update"})
         self.conn.close.assert_called_once()
-        for tag in ("0.9.9","v0.9.8","0.8.10"):
-            self.release(tag)
+        for number in ("0.9.9","0.9.8","0.8.10"):
+            self.release(number)
             self.assertEqual(Updates(self.manifest,{}).check(),dict(current="0.9.9",status="current"))
-        self.release("1.0.0")
-        self.assertTrue(Updates(self.manifest,{}).check()["url"].endswith("/tag/1.0.0"))
+        self.response.read.return_value=b'{"release":null}'
+        self.assertEqual(Updates(self.manifest,{}).check()["status"],"current")
 
-    def test_never_flags_drafts_preview_or_invalid_tags(self):
-        for tag, extra in [("v2.0.0",dict(draft=True)),("v2.0.0",dict(prerelease=True)),
-                ("v2.0.0-beta",{}),("1.2.3/../../x",{}),("v01.1.1",{}),(None,{})]:
-            self.release(tag,**extra)
+    def test_never_flags_preview_or_invalid_payloads(self):
+        for number, extra in [("2.0.0",dict(download_url="https://untrusted.invalid/")),
+                ("2.0.0",dict(download_url=download_url("2.1.0"))),("2.0.0",dict(sha256="")),
+                ("2.0.0",dict(notes=" ")), ("2.0.0-beta",{}),("1.2.3/../../x",{}),
+                ("01.1.1",{}),("v1.0.0",{}),(None,{})]:
+            self.release(number,**extra)
             self.assertEqual(Updates(self.manifest,{}).check()["status"], "unavailable")
+        for payload in (b'{}',b'[]',b'{"release":{}}',b'x'*33000):
+            self.response.read.return_value=payload
+            self.assertEqual(Updates(self.manifest,{}).check()["status"], "unavailable")
+        self.release()
         for code in [302,403,404,429,500]:
             self.response.status=code
             self.assertEqual(Updates(self.manifest,{}).check()["status"], "unavailable")
 
-    def test_missing_or_invalid_config_never_contacts_github(self):
-        for repo in ["","sample/Toda/extra","../Toda","sample/Toda?x","https://example.org/owner/repo"]:
-            status=Updates(self.manifest,dict(TODA_RELEASE_REPOSITORY=repo)).check()["status"]
-            self.assertEqual(status,"unconfigured")
+    def test_disabled_or_invalid_config_never_connects(self):
+        status=Updates(self.manifest,dict(TODA_RELEASE_REPOSITORY="")).check()["status"]
+        self.assertEqual(status,"unconfigured")
         self.manifest.write_text('{}')
         self.assertEqual(Updates(self.manifest,{}).check()["status"],"unavailable")
         self.https.assert_not_called()
@@ -72,13 +77,14 @@ class ReleaseChecks(unittest.TestCase):
             self.assertEqual(self.checker.check(True),first)
             clock.return_value=CHECK_INTERVAL-1
             self.assertEqual(self.checker.check(),first)
+            self.assertLessEqual(self.checker.next_check(),2)
             self.assertEqual(self.conn.request.call_count,1)
             self.conn.request.side_effect=TimeoutError()
             after=self.checker.check(True)
             self.assertEqual(after["status"],"unavailable")
             self.assertEqual(after["url"],first["url"])
             self.conn.request.side_effect=None
-            self.release("v0.9.9")
+            self.release("0.9.9")
             clock.return_value+=RETRY_INTERVAL
             self.assertEqual(self.checker.check(),dict(current="0.9.9",status="current"))
             self.assertEqual(self.conn.request.call_count,3)

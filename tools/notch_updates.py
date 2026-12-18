@@ -9,9 +9,10 @@ import time
 
 
 MANIFEST = Path(__file__).resolve().parents[1] / "release.json"
-REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}")
+HOST = "vkisnrblwxfbebnzqzwy.supabase.co"
+ENDPOINT = "/functions/v1/toda-updates"
 VERSION = re.compile(r"v?(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}")
-MAX_BYTES = 512 * 1024
+MAX_BYTES = 32 * 1024
 CHECK_INTERVAL = 6 * 3600
 RETRY_INTERVAL = 15 * 60
 MANUAL_INTERVAL = 60
@@ -22,23 +23,38 @@ def version(value):
         return tuple(map(int, value.removeprefix("v").split(".")))
 
 
-def latest(repository):
-    # The browser cannot supply a host, path, header or credential.
-    conn = http.client.HTTPSConnection("api.github.com", timeout=6)
+def download_url(number):
+    return f"https://{HOST}{ENDPOINT}/download/Toda-v{number}.zip"
+
+
+def latest():
+    # Fixed public endpoint. No GitHub, user, or project credentials are sent.
+    conn = http.client.HTTPSConnection(HOST, timeout=6)
     try:
-        conn.request("GET", f"/repos/{repository}/releases/latest",
-                     headers={"Accept": "application/vnd.github+json", "User-Agent": "Toda-Update"})
+        conn.request("GET", ENDPOINT, headers={"Accept": "application/json", "User-Agent": "Toda-Update"})
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError()
         raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise ValueError()
-        release = json.loads(raw)
-        if (not isinstance(release, dict) or release.get("draft") is not False
-                or release.get("prerelease") is not False or not version(release.get("tag_name"))):
+        body = json.loads(raw)
+        if not isinstance(body, dict) or "release" not in body:
             raise ValueError()
-        return release["tag_name"]
+        release = body["release"]
+        if release is None:
+            return None  # No finished production release yet.
+        if not isinstance(release, dict):
+            raise ValueError()
+        number = release.get("version")
+        notes = release.get("notes")
+        digest = release.get("sha256")
+        if (not version(number) or number.startswith("v")
+                or release.get("download_url") != download_url(number)
+                or not isinstance(notes, str) or not 1 <= len(notes.strip()) <= 4000
+                or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)):
+            raise ValueError()
+        return dict(latest=number, url=download_url(number), notes=notes, sha256=digest)
     finally:
         conn.close()
 
@@ -52,18 +68,27 @@ class Updates:
         except (OSError, ValueError, RecursionError):
             metadata = {}
         env = os.environ if env is None else env
-        self.repository = env.get("TODA_RELEASE_REPOSITORY", metadata.get("repository"))
+        # Preserve the old explicit offline switch without accepting arbitrary hosts.
+        self.enabled = env.get("TODA_RELEASE_REPOSITORY") != ""
         self.current = metadata.get("version")
         self.lock = threading.Lock()
         self.checked = None
         self.result = None
+
+    def next_check(self):
+        # A reloaded page shares this server's cache, including its remaining TTL.
+        with self.lock:
+            if self.checked is None:
+                return CHECK_INTERVAL
+            interval = RETRY_INTERVAL if self.result["status"] == "unavailable" else CHECK_INTERVAL
+            return max(1, int(self.checked + interval - time.monotonic()) + 1)
 
     def check(self, manual=False):
         installed = version(self.current)
         if not installed:
             return dict(status="unavailable")
         info = dict(current=self.current.removeprefix("v"))
-        if not isinstance(self.repository, str) or not REPOSITORY.fullmatch(self.repository):
+        if not self.enabled:
             return dict(info, status="unconfigured")
         with self.lock:
             if self.checked is not None:
@@ -71,10 +96,9 @@ class Updates:
                 if time.monotonic() - self.checked < (MANUAL_INTERVAL if manual else interval):
                     return self.result
             try:
-                tag = latest(self.repository)
-                if version(tag) > installed:
-                    self.result = dict(info, status="available", latest=tag.removeprefix("v"),
-                                       url=f"https://github.com/{self.repository}/releases/tag/{tag}")
+                release = latest()
+                if release and version(release["latest"]) > installed:
+                    self.result = dict(info, status="available", **release)
                 else:
                     self.result = dict(info, status="current")
             except (OSError, http.client.HTTPException, ValueError, RecursionError):

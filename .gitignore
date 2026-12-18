@@ -11,3 +11,5 @@ __pycache__/
 .env
 .env.*
 /assets/notch/captain-motion-*.zip
+/supabase/.temp/
+/supabase/.branches/

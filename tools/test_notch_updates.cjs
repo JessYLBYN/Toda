@@ -1,4 +1,4 @@
-// A temporary loopback server and a synthetic GitHub response. No external requests.
+// A temporary loopback server and a synthetic production feed. No external requests.
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {createInterface}=require('node:readline');
@@ -17,9 +17,8 @@ cfg=Connections(home,{},'linux','test')
 cfg.save(dict(revision="",version="test",usage=[],progress=[],language="zh"))
 with PreviewServer(('127.0.0.1',0),Quiet,connections=cfg) as server:
  server.chat_db=cfg.home/'messages.db'
- server.updates.repository='sample/Toda'
- server.updates.current='0.1.0'
- notch_updates.latest=lambda _: 'v0.2.0'
+ server.updates.current='1.0.1'
+ notch_updates.latest=lambda:dict(latest='1.0.2',url=notch_updates.download_url('1.0.2'),notes='修复显示问题',sha256='a'*64)
  print(server.server_port,flush=True)
  server.serve_forever()`;
 const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore','pipe','inherit']});
@@ -38,7 +37,7 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
   await context.route('**/*',async route=>{
    const req=route.request();
    if(!req.url().startsWith(host+'/')){
-    if(req.url()==='https://github.com/sample/Toda/releases/tag/v0.2.0')link=req.url();
+    if(req.url()==='https://vkisnrblwxfbebnzqzwy.supabase.co/functions/v1/toda-updates/download/Toda-v1.0.2.zip')link=req.url();
     else errors.push(req.url());
     return route.fulfill({status:200,body:'test'});
    }
@@ -46,7 +45,7 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
     calls.push(req.headers()['x-toda-update']);
     if(mode==='offline')return route.abort();
     if(mode==='unsafe')return route.fulfill({json:{status:'available',latest:'0.3.0',url:'https://example.org'}})
-    if(mode!=='live')return route.fulfill({json:{current:'0.2.0',status:mode}});
+    if(mode!=='live')return route.fulfill({json:{current:'1.0.2',status:mode}});
    }
    await route.continue();
   });
@@ -56,8 +55,9 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
   await page.goto(host+'/notch-preview.html?lang=zh-Hans');
   await hasDots(3);await click('pet');await click('openSettings');await click('generalTab');
   assert.deepEqual(await dots.evaluateAll(all=>all.map(el=>el.id)),['openSettings','generalTab','softwareUpdate']);
-  assert.match(await $('softwareUpdate').innerText(),/更新至.*0\.2\.0/);
-  assert.equal(await $('installedVersion').textContent(),'v0.1.0');
+  assert.match(await $('softwareUpdate').innerText(),/更新至.*1\.0\.2/);
+  assert.equal(await $('installedVersion').textContent(),'v1.0.1');
+  assert.equal(await $('softwareUpdate').getAttribute('title'),'修复显示问题');
   assert.equal(await $('releaseArrow').isVisible(),true);
   const dir=path.join(root,'output/playwright/checks');fs.mkdirSync(dir,{recursive:true});
   await $('dropdown').screenshot({path:path.join(dir,'software-update.png')});
@@ -65,7 +65,7 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
   await click('softwareUpdate');
   const popup=await popupPromise;
   await popup.waitForLoadState();
-  assert.equal(link,'https://github.com/sample/Toda/releases/tag/v0.2.0');
+  assert.equal(link,'https://vkisnrblwxfbebnzqzwy.supabase.co/functions/v1/toda-updates/download/Toda-v1.0.2.zip');
   assert.equal(await popup.evaluate(()=>!!window.opener),false);
   await popup.close();
   await hasDots(3);
@@ -80,11 +80,11 @@ const server=spawn('python3',['-B','-c',fixture,home],{cwd:root,stdio:['ignore',
     const row=document.getElementById('softwareUpdate');
     const name=document.getElementById('updateLabel').textContent;
     return name.trim()&&((name==='Software Update')===(lang==='en'))&&row.scrollWidth<=row.clientWidth+1&&
-     document.getElementById('updateStatus').textContent.includes('0.2.0');
+     document.getElementById('updateStatus').textContent.includes('1.0.2');
    },lang),lang);
   }
   mode='current';await page.reload();await click('pet');
-  await $('installedVersion').filter({hasText:'0.2.0'}).waitFor();
+  await $('installedVersion').filter({hasText:'1.0.2'}).waitFor();
   await hasDots(0);
   await click('softwareUpdate');
   await $('updateStatus').filter({hasText:'已是最新版本'}).waitFor();
