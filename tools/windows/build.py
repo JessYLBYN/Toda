@@ -80,8 +80,7 @@ def installer(payload, version, display):
     SUB(product, "Property", Id="ARPURLINFOABOUT", Value="https://github.com/JessYLBYN/Toda")
     target = SUB(product, "Directory", Id="TARGETDIR", Name="SourceDir")
     home = SUB(target, "Directory", Id="LocalAppDataFolder")
-    programs = SUB(home, "Directory", Id="Programs", Name="Programs")
-    directory = SUB(programs, "Directory", Id="INSTALLDIR", Name="Toda")
+    directory = SUB(home, "Directory", Id="INSTALLDIR", Name="Toda Desktop")
     SUB(target, "Directory", Id="ProgramMenuFolder")
     feature = SUB(product, "Feature", Id="Desktop", Title="Toda", Level="1")
     folders = {payload: directory}
@@ -107,12 +106,21 @@ def installer(payload, version, display):
     # Give interactive installs a clear destination and launch once on success. Silent installs stay silent.
     SUB(product, "CustomAction", Id="LaunchToda", FileKey="Launcher", ExeCommand="", Return="asyncNoWait")
     ui = SUB(product, "UI")
-    SUB(ui,"TextStyle",Id="Normal",FaceName="Segoe UI",Size="9")
-    SUB(ui,"TextStyle",Id="Heading",FaceName="Segoe UI",Size="14",Bold="yes")
-    SUB(product,"Property",Id="DefaultUIFont",Value="Normal")
+    SUB(product, "UIRef", Id="WixUI_Common")
+    for name, size in [("Normal", 9), ("Bigger", 12), ("Title", 10)]:
+        SUB(ui, "TextStyle", Id="WixUI_Font_" + name, FaceName="Segoe UI", Size=str(size),
+            Bold="yes" if name == "Title" else "no")
+    SUB(product, "Property", Id="DefaultUIFont", Value="WixUI_Font_Normal")
+    for dialog in ("ErrorDlg", "FatalError", "FilesInUse", "MsiRMFilesInUse", "PrepareDlg",
+                   "ProgressDlg", "UserExit", "ExitDialog"):
+        SUB(ui, "DialogRef", Id=dialog)
+    SUB(ui, "Publish", Dialog="ExitDialog", Control="Finish", Event="DoAction", Value="LaunchToda",
+        Order="1").text = "NOT Installed AND NOT REMOVE"
+    SUB(ui, "Publish", Dialog="ExitDialog", Control="Finish", Event="EndDialog", Value="Return",
+        Order="999").text = "1"
     dlg = SUB(ui, "Dialog", Id="Welcome", Width="340", Height="154", Title="Toda Setup")
     SUB(dlg, "Control", Id="Title", Type="Text", X="18", Y="14", Width="306", Height="26",
-        Text="{&Heading}" + display)
+        Text="{&WixUI_Font_Bigger}" + display)
     SUB(dlg, "Control", Id="Info", Type="Text", X="18", Y="50", Width="306", Height="60",
         Text="Install Toda for your Windows account. The assistant opens at the edge of your desktop. "
              "Requires Microsoft Edge WebView2 Runtime. Close any running copy of Toda before continuing.")
@@ -123,8 +131,7 @@ def installer(payload, version, display):
                  Height="20", Text="Cancel", Cancel="yes")
     SUB(cancel, "Publish", Event="EndDialog", Value="Exit").text = "1"
     seq = SUB(product, "InstallUISequence")
-    SUB(seq, "Show", Dialog="Welcome", Before="ExecuteAction").text = "NOT Installed AND NOT REMOVE"
-    SUB(seq, "Custom", Action="LaunchToda", After="ExecuteAction").text = "NOT Installed AND UILevel >= 4 AND NOT REMOVE"
+    SUB(seq, "Show", Dialog="Welcome", Before="ProgressDlg").text = "NOT Installed AND NOT REMOVE"
     return ET.ElementTree(root)
 
 
@@ -156,7 +163,7 @@ def main():
         tree = installer(payload, version, "Toda " + tag)
         tree.write(work/"Toda.wxs", encoding="utf-8", xml_declaration=True)
         subprocess.run([wix/"candle.exe","-nologo","-arch","x64","Toda.wxs"],cwd=work,check=True)
-        subprocess.run([wix/"light.exe","-nologo","-out","Toda.msi","Toda.wixobj"],cwd=work,check=True)
+        subprocess.run([wix/"light.exe","-nologo","-ext","WixUIExtension","-cultures:en-us","-out","Toda.msi","Toda.wixobj"],cwd=work,check=True)
         package = work/"Toda.msi"
         if not 0 < package.stat().st_size <= MAX_SIZE:
             raise ValueError("Unexpected package size")

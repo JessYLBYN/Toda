@@ -1,6 +1,6 @@
 # Only run on a clean, disposable Windows runner, never over an existing user installation.
 $ErrorActionPreference = 'Stop'
-$dir = Join-Path $env:LOCALAPPDATA 'Programs\Toda'
+$dir = Join-Path $env:LOCALAPPDATA 'Toda Desktop'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Toda.lnk'
 $packages = @(Get-ChildItem 'output/Toda-*-Windows-x64.msi')
 if ($packages.Count -ne 1 -or (Test-Path $dir) -or (Test-Path $shortcut) -or $env:GITHUB_ACTIONS -ne 'true') {
