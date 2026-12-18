@@ -1,0 +1,32 @@
+<main id="desktopScene" class="desktop-scene" aria-label="Toda 桌面模拟">
+ <div class="bar" aria-hidden="true">
+  <div class="mac-left"><span class="apple"></span><b>访达</b><span>文件</span><span>编辑</span><span>显示</span><span>前往</span><span>窗口</span><span>帮助</span></div>
+  <div class="mac-right">
+   <svg width="18" viewBox="0 0 24 24"><path fill="currentColor" d="M20.8 14.2A8.8 8.8 0 0 1 9.9 3.1a9.3 9.3 0 1 0 10.9 11.1Z"/></svg>
+   <span class="pinyin">拼</span>
+   <svg width="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M1.8 5.9Q12-2.3 22.2 5.9M5 9.6Q12 4 19 9.6M8.3 13.1q3.7-3.2 7.4 0"/><circle cx="12" cy="16.4" r=".8"/></svg>
+   <svg width="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.15" fill="none"><circle cx="8" cy="8" r="6.2"/><path d="m13 13 5 5" stroke-linecap="round"/></svg>
+   <svg width="18" viewBox="0 0 18 18" fill="currentColor"><path fill-rule="evenodd" d="M4 1h10a3.5 3.5 0 0 1 0 7H4a3.5 3.5 0 0 1 0-7Zm0 1.35a2.15 2.15 0 1 0 .01 0ZM4 10h10a3.5 3.5 0 0 1 0 7H4a3.5 3.5 0 0 1 0-7Zm10 1.35a2.15 2.15 0 1 0 .01 0Z"/></svg>
+   <time id="wallClock"></time>
+  </div>
+ </div>
+ <!--NOTCH-->
+ <div class="desk-files">
+  <button id="pick" aria-label="打开 furfur 文件夹，选择小队长" title="打开 furfur 文件夹，选择小队长"><img data-mac="folder" alt=""><span>furfur</span></button>
+  <button id="playTour" aria-label="重播 Toda 演示" title="重播演示 (R)"><i class="movie"><canvas width="160" height="96"></canvas></i><span>Toda 演示</span></button>
+ </div>
+ <section id="finder" role="dialog" aria-labelledby="windowTitle" hidden>
+  <header id="titlebar">
+   <div class="lights"><button id="closeFolder" aria-label="关闭" title="关闭">×</button><button id="minimize" aria-label="最小化" title="最小化">−</button><button id="maximize" aria-label="缩放" title="缩放">+</button></div>
+   <img data-mac="folder" alt=""><strong id="windowTitle">furfur</strong>
+   <button id="view" title="切换布局" aria-label="以列表显示"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h.6M6 4h9M2 9h.6M6 9h9M2 14h.6M6 14h9"/></svg></button>
+   <label class="lookup"><svg width="14" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.15" fill="none"><circle cx="8" cy="8" r="6.2"/><path d="m13 13 5 5" stroke-linecap="round"/></svg><input type="search" id="search" placeholder="搜索" aria-label="搜索小队长"></label>
+  </header>
+  <div id="portraits" role="group" aria-label="小队长"></div>
+  <footer><span id="folderInfo"></span><button id="cycle" type="button">换一组</button></footer>
+ </section>
+ <div class="dock-edge"><div id="dock" aria-hidden="true"></div></div>
+ <svg id="pointer" viewBox="0 0 21 28" width="20" height="27" hidden aria-hidden="true"><path fill="black" stroke="white" stroke-width="1.45" stroke-linejoin="round" d="M2 1.4v20.3l5.1-5 4.3 9.4 4.3-2.1-4.4-9.2h7.3z"/></svg>
+ <div class="sr-only" role="status" id="announce"></div>
+</main>
+<!--CONNECTIONS-->

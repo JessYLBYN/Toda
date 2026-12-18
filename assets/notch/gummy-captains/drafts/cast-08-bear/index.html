@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="a/01-bear@2x.png">
+<title>覆盆子小熊 · 软糖小队长试样</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ede8e2;color:#33232c;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  --paper:#fffaf3;--sub:#806e75;--line:#4b263319}
+main{width:min(100%,820px);margin:auto;background:var(--paper);padding:28px 34px 26px}
+header,footer,.option,.label,.sample{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:clamp(19px,4vw,28px);margin:0;letter-spacing:.03em;font-weight:650}
+small{font-size:12px;letter-spacing:.04em;color:var(--sub)}
+.kicker{display:flex;gap:9px;align-items:center;margin:0 0 5px;color:#b94050;font-weight:600;font-size:12px;letter-spacing:.12em}
+.kicker:before{content:"";width:17px;height:12px;background:linear-gradient(125deg,#ffba7e,#ff4968 58%,#c20d60);border-radius:60%;transform:rotate(-19deg)}
+button{appearance:none;color:inherit;background:none;border:0;font:inherit;cursor:pointer;border-radius:20px;padding:6px 13px}
+.option{gap:2px;padding:3px;border:1px solid var(--line);border-radius:23px;font-size:12px}
+button[aria-pressed=true]{background:#362630;color:var(--paper)}
+.choices,.sample{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.choices{margin:19px 0 24px;border-top:1px solid var(--line)}
+figure{margin:0;padding:18px 0 0}
+figure+figure{border-left:1px solid var(--line)}
+.large{display:block;width:83%;height:auto;max-width:197px;margin:0 auto 14px}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid #3981ff;outline-offset:2px}
+figcaption{font-size:16px;font-weight:600}
+figcaption small{display:block;margin-top:3px;font-weight:400;letter-spacing:.01em}
+figcaption b{font:600 14px/1.4 ui-rounded,system-ui,sans-serif;color:#bb354f;margin-right:8px}
+.label{border-top:1px solid var(--line);padding:15px 0 10px;font-weight:600}
+.label small{font-weight:400}
+.sample{height:44px;background:#100f13;border-radius:13px 13px 0 0}
+.sample.light{background:#f2ede8;border-radius:0 0 13px 13px}
+.sample span{display:flex;align-items:center;justify-content:center;gap:6px}
+.sample span+span{border-left:1px solid #ffffff35}
+.light span+span{border-color:#51333022}
+.sample img{height:22px;width:22px}
+footer{margin-top:15px;gap:10px}
+footer small{font-size:11px;letter-spacing:.03em}
+body.dark{background:#141316;color:#fff7ef;--paper:#231f24;--sub:#c3b4be;--line:#ffffff20}
+.dark .kicker,.dark b{color:#ff918e}
+.dark button[aria-pressed=true]{background:#f9ecdc}
+body.compact .large{width:66px;margin-block:18px}
+@media(max-width:620px){
+ main{padding:18px 10px}
+ figcaption{font-size:13px}figcaption b{font-size:12px;margin-right:4px}
+ figcaption small{font-size:11px;padding:0 4px}
+ small{font-size:10px;letter-spacing:0}
+ button{padding:5px 9px}
+ .large{width:95%}.sample span{gap:4px}
+ .label{font-size:12px}.option{font-size:11px}
+ .kicker{font-size:10px}
+}
+</style>
+<main>
+ <header>
+  <div><p class="kicker">TODA　/　软糖小队长　01</p><h1>覆盆子小熊</h1></div>
+  <div class="option" role="group" aria-label="背景">
+   <button aria-pressed="true" data-mode="light">浅底</button>
+   <button aria-pressed="false" data-mode="dark">深底</button>
+  </div>
+ </header>
+ <div class="choices">
+  <figure>
+   <a href="../cast-07-expressions/01-bear.png"><img class="large" src="../cast-07-expressions/01-bear.png" alt="原版小熊"></a>
+   <figcaption>原版<small>双臂平伸 · 莓紫</small></figcaption>
+  </figure>
+  <figure>
+   <a href="a/01-bear.png"><img class="large" src="a/01-bear.png" alt="A 举手迎战"></a>
+   <figcaption><b>A</b>举手迎战<small>挑起嘴角 · 覆盆子红</small></figcaption>
+  </figure>
+  <figure>
+   <a href="b/01-bear.png"><img class="large" src="b/01-bear.png" alt="B 眨眼出发"></a>
+   <figcaption><b>B</b>眨眼出发<small>眨眼迈步 · 杏橙莓红</small></figcaption>
+  </figure>
+ </div>
+ <div class="label">刘海预览 · 22 px<small>每组中间是小熊</small></div>
+ <div class="sample" aria-label="深色刘海"></div>
+ <div class="sample light" aria-label="浅色菜单栏"></div>
+ <footer>
+  <small>静态试样　/　点击小熊查看透明原图</small>
+  <div class="option" role="group" aria-label="尺寸">
+   <button aria-pressed="true" data-mode="full">放大</button>
+   <button aria-pressed="false" data-mode="compact">悬停 66 px</button>
+  </div>
+ </footer>
+</main>
+<script>
+const previous='../cast-07-expressions/';
+for(const tray of document.querySelectorAll('.sample')){
+  for(const dir of [previous,'a/','b/']){
+    const span=tray.appendChild(document.createElement('span'));
+    for(const url of [previous+'09-bean',dir+'01-bear',previous+'12-bubbles']){
+      const img=span.appendChild(new Image());
+      img.alt='';
+      img.src=url+'@2x.png';
+      if(url.startsWith('a/')||url.startsWith('b/'))img.srcset=url+'@1x.png 1x, '+url+'@2x.png 2x';
+    }
+  }
+}
+for(const group of document.querySelectorAll('.option')){
+  const buttons=group.querySelectorAll('button');
+  for(const button of buttons)button.onclick=()=>{
+    for(const candidate of buttons)candidate.setAttribute('aria-pressed',String(button===candidate));
+    document.body.classList.toggle(buttons[1].dataset.mode,button===buttons[1]);
+  };
+}
+</script>
+</html>

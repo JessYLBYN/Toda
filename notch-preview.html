@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>刘海桌宠 · 交互预览</title>
+<link rel="icon" href="assets/notch/captain-motion-01/01-curious/portrait.png">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#232623;background:#e9efec;font:15px/1.55 system-ui,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,textarea:focus-visible{outline:3px solid #008264;outline-offset:2px}.bar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#d2dcd7;color:#46504a;font-size:12px}.island{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:2px 11px 4px 40px;border:0;border-radius:0 0 12px 12px;background:#191b1a;color:white;height:34px}.island img{width:24px;height:24px}.island span{font-size:12px;white-space:nowrap}.panel{width:min(480px,calc(100% - 20px));margin:10px auto;background:#fff;box-shadow:0 12px 35px #20322820;border:1px solid #cdd6d0;border-radius:8px;padding:18px}.row,header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:17px;margin:0}h2{font-size:14px;margin:16px 0 6px}p{margin:6px 0}small,.muted{color:#59675e}.line{border-top:1px solid #e0e7e2;padding:10px 0}.tag{color:#865523;font-size:13px}button{border:1px solid #cbd5ce;background:white;border-radius:5px;padding:5px 11px}.primary{background:#20644f;color:white;border-color:#20644f}.plain{border:0;padding:3px 6px;color:#45584c}.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}figure{margin:0;font-size:12px;color:#59675e}figure img{width:100%;display:block;aspect-ratio:1.27;object-fit:contain;background:#fafafa}textarea{width:100%;padding:8px;border:1px solid #cbd5ce;border-radius:4px;resize:vertical}footer{margin-top:10px}details{margin-top:12px}summary{cursor:pointer}.actions{display:flex;gap:6px;flex-wrap:wrap}#feedback{color:#20644f;font-size:13px}button:disabled{opacity:.6}
+:root{--bar-height:30px;--notch-width:min(158px,32vw);--menu-bar-type:13px}
+.bar{height:var(--bar-height);background:#dce4e1;font-size:var(--menu-bar-type)}
+.notch-wrap{position:absolute;top:0;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);display:grid;justify-items:center;z-index:2}
+.notch-wrap{width:var(--notch-width)}
+.island{position:relative;left:0;justify-self:start;transform:none;background:var(--island-color);height:var(--bar-height);width:max-content;border-radius:0 0 10px 10px;padding:0;border:0;display:grid;grid-template-columns:var(--notch-width) max-content}
+body{font-family:-apple-system,BlinkMacSystemFont,system-ui,"PingFang SC",sans-serif}
+.island button{background:none;border:0;height:100%;width:100%;padding:0}
+.drop{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:min(13cm,calc(100vw - 24px));height:min(7.8cm,calc(100dvh - 38px));pointer-events:none;isolation:isolate;color:var(--ink)}
+.drop[aria-hidden="true"]{visibility:hidden}
+.skin{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 12px var(--shadow))}
+.skin path{fill:var(--surface);stroke:var(--rule);pointer-events:visiblePainted}
+.contents{position:relative;display:grid;grid-template-rows:auto repeat(3,1fr);height:100%;padding:18px 22px 15px;opacity:0}
+.expanded .contents.ready{pointer-events:auto}
+.drop header{font-size:12px;color:#b6bdb6;padding-bottom:6px}.drop header small{color:#a3aaa4}.task{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;font-size:13px;border-top:1px solid #ffffff17}.task span{font-size:12px;color:#bbc6c1}.task:first-of-type span{color:#f6cf76}.task button{padding:4px 0;background:none;border:none;color:inherit;font-weight:600}.task button:hover{text-decoration:underline}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+:root{
+ color-scheme:light dark;
+ --desktop:#e9efec;--bar:#dce4e1;--surface:#fcfdfc;--ink:#252925;
+ --secondary:#535d58;--rule:#d5dcd8;--attention:#80520a;--shadow:#17251e24;
+ --action:#20644f;--action-text:white;--field:#fff;--focus:#007655;
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  --desktop:#202422;--bar:#2b302d;--surface:#1a1d1b;--ink:#f1f4f2;
+  --secondary:#b4bfb9;--rule:#404742;--attention:#f6cf76;--shadow:#0006;
+  --action:#92d9b7;--action-text:#10271b;--field:#262b28;--focus:#87dcbb;
+ }
+}
+body{background:var(--desktop);color:var(--ink)}
+.bar{background:var(--bar);color:var(--secondary)}
+.panel{background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:0 12px 26px var(--shadow)}
+.task,.line{border-color:var(--rule)}
+.drop header,.drop header small,.task span,.panel small,.panel figure,.panel .plain{color:var(--secondary)}
+.task:first-of-type span{color:var(--attention)}
+.panel button,.panel textarea{background:var(--field);color:var(--ink);border-color:var(--rule)}
+.panel .primary{background:var(--action);color:var(--action-text)}
+#feedback{color:var(--focus)}
+button:focus-visible,textarea:focus-visible{outline-color:var(--focus)}
+body{background:#191b1a;overflow-x:hidden}
+.desktop-scene{position:relative;width:1512px;height:982px;margin:0 auto;background:url("assets/notch/desktop-preview.jpg") center/100% 100% no-repeat;--bar-height:32px;--notch-width:185px}
+.desktop-scene .bar{background:transparent}
+/* Mask the baked-in example counter in the static desktop photo. */
+[data-photo] .bar{
+ background:inherit;background-size:1512px 982px;background-position:center -32px;
+ mask-image:linear-gradient(90deg,transparent 594px,black 616px 976px,transparent 995px);
+}
+#pet{display:grid;place-items:center}
+.desktop-scene .drop{width:390px;height:260px}
+.meter-region{position:relative;height:100%}
+.island .meter{--group-gap:calc(2em / 3);display:flex;align-items:center;gap:1px;width:max-content;padding:0 1em 0 var(--group-gap);color:white;font-size:var(--menu-bar-type);line-height:1;font-variant-numeric:tabular-nums}
+.digit{position:relative;width:.76em;height:1.22em;perspective:80px;color:#f8f8f8}
+.digit.unused{color:#666}
+.half{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:#1a1a1a;backface-visibility:hidden}
+.half::after{content:attr(data-value);position:absolute;inset-inline:0;height:200%;display:grid;place-items:center}
+.upper{top:0;border-radius:2px 2px 0 0;transform-origin:bottom}.upper::after{top:0}
+.lower{bottom:0;background:#141414;border-radius:0 0 2px 2px;transform-origin:top}.lower::after{bottom:0}
+.island .digit-gap{font-size:inherit;width:calc(var(--group-gap) - 2px)}
+.island .meter-plus{font-size:9px;color:#999}
+.bubble{
+ position:absolute;left:0;top:100%;width:max-content;white-space:nowrap;
+ margin:0;padding:6px 13px 6px 17px;isolation:isolate;
+ font-size:var(--menu-bar-type);font-weight:400;line-height:1.3;
+ color:var(--ink);transform-origin:0 0;pointer-events:auto;
+ --glass-wash:rgba(225,225,230,.30);--glass-light:rgba(255,255,255,.14);
+}
+.bubble::before{
+ content:"";position:absolute;inset:0;z-index:-1;clip-path:url(#message-shape);
+ background:linear-gradient(172deg,var(--glass-light),transparent 48%),var(--glass-wash);
+ -webkit-backdrop-filter:blur(18px) saturate(155%);backdrop-filter:blur(18px) saturate(155%);
+ box-shadow:inset 0 1px 0 var(--glass-light),inset 0 -1px 0 #0000000d;
+}
+@media(prefers-color-scheme:dark){
+ .bubble{--glass-wash:rgba(68,69,74,.30);--glass-light:rgba(255,255,255,.08)}
+}
+.bubble strong{font-weight:inherit;font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="assets/notch/menu.css?v=hover-area">
+<link rel="stylesheet" href="assets/notch/connections.css?v=usage-only">
+<link rel="stylesheet" href="assets/notch/preferences.css?v=software-update">
+<link rel="stylesheet" href="assets/notch/scroll-marks.css">
+<div class="desktop-scene" id="desktopScene" data-photo>
+<div class="bar" aria-hidden="true"></div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+ <clipPath id="menu-shape" clipPathUnits="userSpaceOnUse"><use href="#outline"/></clipPath>
+ <clipPath id="message-shape" clipPathUnits="objectBoundingBox">
+  <path d="M .074 0 H .95 Q 1 0 1 .50 Q 1 1 .95 1 H .072 Q .019 1 .019 .50 V .38 Q .021 .13 0 .04 Q .018 .01 .032 .11 Q .046 0 .074 0 Z"/>
+ </clipPath>
+</defs></svg>
+<div class="notch-wrap" id="notch">
+<div id="captainRail" role="group" aria-label="进行中的任务"></div>
+<div id="captainPeek" role="tooltip" hidden><img alt=""><div class="captain-tip"><div><b id="captainName" translate="no" hidden></b><strong></strong><time></time></div><span></span></div></div>
+<div class="island"><button id="pet" aria-label="任务菜单" aria-controls="dropdown" aria-expanded="false"></button>
+<div class="meter-region" id="meterRegion">
+<button class="meter" id="meter" aria-label="今日已记录的 Token" aria-describedby="usageBubble"></button>
+<p class="bubble" id="usageBubble" role="tooltip" hidden><span id="meterPeriod">今日已记录 Token</span>　<strong id="outputCount">—</strong></p>
+</div></div>
+<section class="drop" id="dropdown" aria-label="任务概览" aria-hidden="true" inert>
+<svg class="skin" aria-hidden="true"><path id="outline"/></svg>
+<div class="contents" id="menuContents">
+<nav class="side-rail" id="sideRail">
+ <button id="openHome" type="button" aria-controls="homePanel" aria-pressed="true">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+   <path d="M2.5 10.7 10.7 3.6a2 2 0 0 1 2.6 0l8.2 7.1M4.6 9v9.7a1.8 1.8 0 0 0 1.8 1.8h3.2v-5.8a1 1 0 0 1 1-1h2.8a1 1 0 0 1 1 1v5.8h3.2a1.8 1.8 0 0 0 1.8-1.8V9"/>
+  </svg>
+ </button>
+ <div id="chatMembers" role="group"></div>
+ <button id="openSettings" type="button" aria-controls="preferences" aria-expanded="false">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+   <path d="M10.3 2h3.4l.55 2.33 1.57.65 2.03-1.26 2.43 2.43-1.26 2.03.65 1.57L22 10.3v3.4l-2.33.55-.65 1.57 1.26 2.03-2.43 2.43-2.03-1.26-1.57.65L13.7 22h-3.4l-.55-2.33-1.57-.65-2.03 1.26-2.43-2.43 1.26-2.03-.65-1.57L2 13.7v-3.4l2.33-.55.65-1.57-1.26-2.03 2.43-2.43 2.03 1.26 1.57-.65Z"/>
+   <circle cx="12" cy="12" r="3.6"/>
+  </svg>
+ </button>
+</nav>
+<section class="menu-page" id="homePanel" aria-labelledby="openHome">
+<div class="menu-summary" id="menuSummary">
+ <div><div class="summary-count" id="summaryCount">—</div><p id="summaryPeriod">今日已记录 Token</p></div>
+ <div><strong id="inputValue">—</strong><p id="inputLabel">输入</p></div>
+ <div><strong id="outputValue">—</strong><p id="outputLabel">输出</p></div>
+</div>
+<div class="home-controls">
+ <div role="tablist" id="homeTabs" aria-labelledby="openHome">
+  <button type="button" id="listTab" role="tab" aria-selected="true" aria-controls="listPanel">
+   <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75" aria-hidden="true">
+    <path d="M7.5 4.5H17M7.5 10H17M7.5 15.5H17M3 4.5h.1M3 10h.1M3 15.5h.1"/>
+   </svg><span></span>
+  </button>
+  <button type="button" id="usageTab" role="tab" aria-selected="false" aria-controls="usagePanel" tabindex="-1">
+   <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.6" aria-hidden="true">
+    <path d="M4 16v-5M10 16V4M16 16V8"/>
+   </svg><span></span>
+  </button>
+ </div>
+</div>
+<section class="tab-panel task-list" id="listPanel" role="tabpanel" aria-labelledby="listTab">
+ <div class="running-tasks" id="runningTasks" role="list" aria-label="Running tasks"></div>
+</section>
+<section class="tab-panel usage-panel" id="usagePanel" role="tabpanel" aria-labelledby="usageTab" hidden>
+ <div class="usage-days" id="usageDays" role="group" aria-label="最近七天"></div>
+ <div id="dayTotals" hidden></div>
+ <div class="usage-label"><strong id="hourLabel">分时用量</strong><span id="hourPeak"></span></div>
+ <div class="hour-chart" id="hourChart" role="list" aria-labelledby="hourLabel"></div>
+ <div class="usage-detail">
+  <section><h2 id="agentLabel">智能体</h2><ul id="agentUsage"></ul></section>
+  <section><h2 id="modelLabel">模型占比</h2><ul id="modelUsage"></ul></section>
+ </div>
+ <div id="usageState" role="status" hidden></div>
+ <button type="button" id="reportToggle" aria-expanded="false" aria-controls="usageReports" hidden></button>
+ <section id="usageReports" hidden>
+  <h2 id="reportHeading"></h2>
+  <p id="reportScope"></p>
+  <div id="reportResult"></div>
+  <p id="reportState" role="status"></p>
+ </section>
+</section>
+</section>
+<section class="menu-page" id="chatPanel" aria-labelledby="chatName" hidden>
+ <div class="drop-hint" aria-hidden="true">松开以添加附件</div>
+ <div class="chat-thread">
+ <header class="thread-header">
+  <strong id="chatName" translate="no" dir="ltr"></strong>
+  <div class="thread-title"><span id="threadTask" dir="auto"></span><span id="compactStage" hidden></span></div>
+  <span id="threadState" hidden></span>
+ </header>
+ <div class="thread-body">
+  <div class="messages" id="messages" role="log" aria-label="Agent messages"></div>
+  <div id="taskProgress" hidden>
+   <ol class="stage-list" aria-labelledby="threadTask"></ol>
+   <div class="stage-tip" id="stageTip" role="tooltip" hidden></div>
+  </div>
+ </div>
+ <form id="chatForm">
+  <div id="replyContext" hidden><span></span><button type="button" id="clearReply" aria-label="Cancel reply">×</button></div>
+  <input id="chatFiles" type="file" multiple hidden>
+  <div id="draftFiles" aria-label="待发送附件"></div>
+  <div id="chatConnection" role="status" hidden></div>
+  <div id="handoffActions" hidden>
+   <button type="button" id="copyHandoff"></button>
+   <button type="button" id="confirmHandoff"></button>
+   <button type="button" id="recordHandoff"></button>
+  </div>
+  <div id="chatStatus" role="status" hidden></div>
+  <div id="notifyStatus" role="status" hidden></div>
+  <div class="compose">
+   <div class="compose-field">
+    <button type="button" id="attachButton" title="添加附件" aria-label="添加附件">
+     <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg>
+    </button>
+    <textarea rows="2" id="handoffText" hidden translate="no" dir="auto"></textarea>
+    <input id="chatInput" aria-label="Message" placeholder="Message" dir="auto" translate="no" autocomplete="off">
+    <button type="submit" id="sendButton" aria-label="Send">
+     <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M20.75 2.54c.85-.37 1.7.4 1.38 1.3L15.7 21.1c-.34.92-1.6.98-2.02.1l-3.23-6.92 6.65-6.92c.31-.33-.14-.78-.47-.48l-7.47 6.06-6.5-2.86c-.9-.4-.88-1.69.03-2.04z"/>
+     </svg>
+    </button>
+   </div>
+   <button type="button" id="enableNotify" hidden aria-label="Enable notifications"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10M10 21h4"/></svg></button>
+  </div>
+ </form>
+ </div>
+</section>
+<section id="preferences" class="menu-page" aria-labelledby="openSettings" hidden>
+ <div role="tablist" id="settingsTabs" aria-labelledby="openSettings">
+  <button type="button" role="tab" id="skinTab" data-pref-label="skinTab" aria-controls="skinPanel" aria-selected="true"></button>
+  <button type="button" role="tab" id="orderTab" data-pref-label="orderTab" aria-controls="orderPanel" aria-selected="false" tabindex="-1"></button>
+  <button type="button" role="tab" id="generalTab" data-pref-label="generalTab" aria-controls="generalPanel" aria-selected="false" tabindex="-1"></button>
+ </div>
+ <section id="skinPanel" role="tabpanel" aria-labelledby="skinTab">
+  <div id="skinGallery" role="list" translate="no"></div>
+  <div id="skinOptions" role="radiogroup" aria-labelledby="skinTab" translate="no"></div>
+ </section>
+ <section id="orderPanel" role="tabpanel" aria-labelledby="orderTab" hidden>
+  <div id="orderDesktop" role="group" aria-labelledby="orderTab" aria-describedby="orderHint">
+   <div class="order-bar" aria-hidden="true" dir="ltr">
+    <b translate="no">Toda</b>
+    <svg width="57" height="13" viewBox="0 0 57 13" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+     <circle cx="4.8" cy="5.4" r="3.6"/><path d="m7.6 8.2 3 3M20 4q5.8-5 11.6 0m-9.7 2.4q3.9-3.3 7.8 0m-6 2.3q2.1-1.7 4.2 0"/>
+     <circle cx="25.8" cy="10.6" r=".85" fill="currentColor" stroke="none"/>
+     <rect x="40" y="2.8" width="14" height="7.4" rx="2"/><path d="M56 5.5v2"/><rect x="41.6" y="4.4" width="8.8" height="4.2" rx=".8" fill="currentColor" stroke="none"/>
+    </svg>
+   </div>
+   <button type="button" data-edge="top"><span dir="auto" data-pref-label="edgeTop"></span></button>
+   <button type="button" data-edge="right"><span dir="auto" data-pref-label="edgeRight"></span></button>
+   <button type="button" data-edge="bottom"><span dir="auto" data-pref-label="edgeBottom"></span></button>
+   <button type="button" data-edge="left"><span dir="auto" data-pref-label="edgeLeft"></span></button>
+   <div id="orderDock" aria-hidden="true" dir="ltr">
+    <div id="orderCrew"></div>
+    <div id="orderIsland"><div id="orderMeter"></div></div>
+   </div>
+  </div>
+  <p id="orderHint" data-pref-label="orderHint"></p>
+ </section>
+ <section id="generalPanel" class="pref-body" role="tabpanel" aria-labelledby="generalTab" hidden>
+  <div class="pref-group">
+   <button type="button" id="languagePicker" class="pref-row" role="combobox" aria-haspopup="listbox"
+    aria-expanded="false" aria-controls="languageMenu" aria-labelledby="languageLabel">
+    <span id="languageLabel" data-pref-label="language"></span>
+    <span class="language-choice"><bdi id="languageValue"></bdi>
+     <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 4 4 4-4"/></svg>
+    </span>
+   </button>
+   <button type="button" class="pref-row" id="openAgents" aria-controls="connections" aria-haspopup="dialog">
+    <span data-pref-label="agents"></span><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+   </button>
+   <button type="button" class="pref-row" id="softwareUpdate">
+    <span class="update-caption"><span id="updateLabel"></span><bdi id="installedVersion" dir="ltr" translate="no"></bdi></span>
+    <span class="update-action">
+     <span id="updateStatus" aria-live="polite"></span>
+     <svg id="releaseArrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
+    </span>
+   </button>
+  </div>
+  <h2 data-pref-label="notifications"></h2>
+  <div class="pref-group">
+   <label class="pref-row"><span data-pref-label="confirm"></span><input type="checkbox" role="switch" id="confirmAlerts"></label>
+   <label class="pref-row"><span data-pref-label="quiet"></span><input type="checkbox" role="switch" id="quietAlerts"></label>
+   <button type="button" id="notifyPermission" class="pref-row" hidden></button>
+  </div>
+  <p id="preferenceStatus" role="status" hidden></p>
+ </section>
+ <div id="languageMenu" role="listbox" aria-labelledby="languageLabel" translate="no" hidden></div>
+</section>
+</div></section></div>
+</div>
+<dialog id="connections" aria-labelledby="connectionTitle" aria-describedby="connectionInfo">
+ <form id="connectForm">
+  <div class="connect-intro">
+   <img width="54" height="54" alt="" src="assets/notch/captain-motion-01/01-curious/portrait.png">
+   <div><h1 id="connectionTitle"></h1><p id="connectionInfo"></p></div>
+   <button type="button" id="rescan"></button>
+  </div>
+  <div class="connection-tabs">
+   <button type="button" id="localAgents" aria-pressed="true"></button>
+   <button type="button" id="apiAgents" aria-pressed="false">API</button>
+  </div>
+  <div class="connect-columns"><span id="deviceLabel"></span><span id="usageColumn"></span><span id="progressColumn"></span></div>
+  <div id="agentChoices" tabindex="-1"></div>
+  <div class="connection-note">
+   <p id="permissionInfo"></p>
+   <p id="planSharingInfo" hidden></p>
+   <p id="cursorHelp" hidden><span></span> <button type="button" id="cursorCommand"></button></p>
+   <p id="connectionError" role="alert" hidden></p>
+  </div>
+  <div class="connect-actions">
+   <span id="connectionCount" role="status"></span>
+   <button type="button" id="dismissSetup"></button>
+   <button type="submit" id="saveSetup"></button>
+  </div>
+ </form>
+</dialog>
+<script src="assets/notch/portrait-names.js?v=palette"></script>
+<script src="assets/notch/chat-locales.js?v=preferences"></script>
+<script src="assets/notch/gummy-captains/furfur-motion-01/nova/nova.js?v=furfur-gaze"></script>
+<script src="assets/notch/gummy-captains/furfur-motion-01/cast.js"></script>
+<script src="assets/notch/gummy-captains/furfur-motion-01/ensemble.js?v=furfur-gaze"></script>
+<script src="assets/notch/portrait-player.js"></script>
+<script src="assets/notch/preference-locales.js?v=usage-only"></script>
+<script src="assets/notch/skin-gallery.js?v=furfur-gaze"></script>
+<script src="assets/notch/display.js?v=peek-panel"></script>
+<script src="assets/notch/placement.js?v=upright-sides"></script>
+<script src="assets/notch/preferences.js?v=upright-sides"></script>
+<script src="assets/notch/captain-rail.js?v=upright-sides"></script>
+<script src="assets/notch/chat-transport.js?v=stage-summary"></script>
+<script src="assets/notch/updates.js?v=1"></script>
+<script src="assets/notch/task-progress.js?v=progress-order"></script>
+<script src="assets/notch/chat-choices.js?v=skin-choices"></script>
+<script src="assets/notch/private-threads.js?v=home"></script>
+<script src="assets/notch/menu.js?v=api-chat"></script>
+<script>
+const el=id=>document.getElementById(id);
+function fitDesktop(){el('desktopScene').style.zoom=Math.min(innerWidth/1512,innerHeight/982)}
+fitDesktop();
+window.addEventListener('resize',fitDesktop);
+let closeTimer;
+let pendingHover=null;
+let sidePoint=null,sideEntered=false;
+function cancelHover(){
+ if(!pendingHover)return;
+ clearTimeout(pendingHover.timer);
+ pendingHover=null;
+}
+const reduceMotion=matchMedia('(prefers-reduced-motion:reduce)');
+let progress=0, speed=0, target=0, frame=0, previousTime=0;
+const settleSeconds=.28;
+let settleStart=null, arrivalSpeed=0, opacity=0, startOpacity=0;
+function paintMenu(){
+ const box=el('dropdown'), w=box.clientWidth, h=box.clientHeight;
+ const p=Math.min(1,Math.max(0,progress));
+ // Draw a single spring in local coordinates. Only the silhouette turns,
+ // so text and controls remain upright on every edge.
+ const notch=el('notch'),edge=notch.dataset.dock,side=edge==='left'||edge==='right';
+ const visible=surface==='tasks'&&(progress>0||!!target);
+ // The top strip and simulated menu items follow this same visibility flag.
+ if(box.getAttribute('aria-hidden')!==String(!visible))box.setAttribute('aria-hidden',String(!visible));
+ const span=side?h:w,reach=side?w:h;
+ const remain=(1-p)**1.6;
+ let left=0,right=span;
+ if(edge){
+  const launch=el('captainRail').firstElementChild?el('captainRail'):el('pet');
+  const start=Math.min(span,side?launch.offsetHeight:launch.offsetWidth);
+  const origin=side?span/2:Math.min(span-start/2,Math.max(start/2,
+   launch.offsetLeft+launch.offsetWidth/2-box.offsetLeft));
+  left=(origin-start/2)*remain;
+  right-=(span-origin-start/2)*remain;
+ }else if(visible&&remain>0){
+  // The two halves can be asymmetric. Interpolate from their actual edges
+  // in SVG coordinates, including when the simulated desktop is zoomed.
+  const rail=el('captainRail').getBoundingClientRect();
+  const island=el('pet').parentElement.getBoundingClientRect();
+  const panel=box.getBoundingClientRect();
+  const scale=span/(panel.width||span);
+  left=((rail.width?rail.left:island.left)-panel.left)*scale*remain;
+  right-=(panel.right-island.right)*scale*remain;
+ }
+ const bulge=Math.max(0,progress-1)*reach;
+ const depth=Math.max(1,reach*p)+bulge*.48;
+ const radius=Math.min(26+bulge*.38,depth*.43,(right-left)*.42);
+ const outline=el('outline');
+ if(edge==='left')outline.setAttribute('transform','matrix(0 1 1 0 0 0)');
+ else if(edge==='right')outline.setAttribute('transform','matrix(0 1 -1 0 '+w+' 0)');
+ else if(edge==='bottom')outline.setAttribute('transform','matrix(1 0 0 -1 0 '+h+')');
+ else outline.removeAttribute('transform');
+ // Extend the same silhouette through the menu bar, with no seam or inset.
+ const top=edge?0:-box.offsetTop,lip=edge?Math.min(13,depth*.24):0;
+ outline.setAttribute('d',`M ${left-lip} ${top} H ${right+lip}
+ Q ${right} ${top} ${right} ${lip} L ${right} ${depth-radius}
+ Q ${right} ${depth} ${right-radius} ${depth} H ${left+radius}
+ Q ${left} ${depth} ${left} ${depth-radius} L ${left} ${lip}
+ Q ${left} ${top} ${left-lip} ${top} Z`);
+ const content=el('menuContents');
+ content.style.opacity=opacity;
+ content.classList.toggle('ready',opacity>.95);
+ if(surface==='usage'){
+  usageBubble.style.transform='translateY('+(-5*(1-p))+'px) scale('+(.85+.15*p)+','+(.52+.48*Math.max(0,progress))+')';
+  usageBubble.style.opacity=Math.min(1,p*2);
+ }
+
+}
+function animateMenu(now){
+ const elapsed=Math.max(0,Math.min((now-previousTime)/1000,.04));
+ previousTime=now;
+ // Let the top edge reach its resting position, then stop at the first
+ // crossing. An asymptotic spring leaves an empty strip during its tail.
+ const closingTop=!target&&surface==='tasks'&&!el('notch').dataset.dock;
+ const damping=target?21:closingTop?26:32;
+ // Small integration steps keep the spring consistent across refresh rates.
+ const steps=Math.max(1,Math.ceil(elapsed*240)),dt=elapsed/steps;
+ for(let i=0;settleStart===null && i<steps;i++){
+  speed+=((target-progress)*245-speed*damping)*dt;
+  progress+=speed*dt;
+  if(target&&el('notch').dataset.dock){
+   // Reveal the controls inside the growing outline as it reaches them.
+   const reveal=Math.min(1,Math.max(0,(progress-.32)/.68));
+   opacity=Math.max(opacity,.88*reveal*reveal*(3-2*reveal));
+  }
+  if(target && progress>=1){
+   settleStart=now;arrivalSpeed=Math.min(1.6,Math.max(0,speed));startOpacity=opacity;
+  }
+ }
+ let done=false;
+ if(settleStart!==null){
+  // The rim and the text share one clock from first full size to rest.
+  const t=Math.min(1,(now-settleStart)/(settleSeconds*1000));
+  progress=1+arrivalSpeed*settleSeconds*t*(1-t)**2;
+  speed=arrivalSpeed*(1-t)*(1-3*t);
+  opacity=startOpacity+(1-startOpacity)*t*t*(3-2*t);
+  done=t===1;
+ }else if(!target){
+  opacity=Math.max(0,opacity-elapsed/.12);
+  done=closingTop?progress<=0:progress<.001 && Math.abs(speed)<.02;
+ }
+ if(reduceMotion.matches || done){
+  progress=target;opacity=target;speed=0;frame=0;settleStart=null;
+ }else{frame=requestAnimationFrame(animateMenu)}
+ paintMenu();
+}
+let surface='tasks';
+function menu(open,next=surface){
+ cancelHover();
+ clearTimeout(closeTimer);
+ if(open && surface!==next){
+  cancelAnimationFrame(frame);
+  surface=next;
+  frame=progress=speed=target=opacity=0;
+  settleStart=null;
+ }
+ usageBubble.hidden=!(open && surface==='usage');
+ if(!open && surface==='usage'){
+  cancelAnimationFrame(frame);
+  frame=progress=speed=target=opacity=0;
+  settleStart=null;
+  return;
+ }
+ if(target===Number(open))return;
+ settleStart=null;
+ target=open?1:0;
+ const tasksOpen=open && surface==='tasks';
+ sideEntered=tasksOpen&&sideDock()&&inSidePanel(sidePoint);
+ if(tasksOpen&&!el('notch').dataset.dock)notchCaptains.hide();
+ el('notch').classList.toggle('expanded',tasksOpen);
+ el('dropdown').inert=!tasksOpen;
+ el('pet').setAttribute('aria-expanded',String(tasksOpen));
+ if(!frame){previousTime=performance.now();animateMenu(previousTime)}
+}
+window.addEventListener('resize',paintMenu);
+let movingPanel=false;
+window.addEventListener('toda:dock',()=>{
+ cancelHover();
+ sidePoint=null;sideEntered=false;
+ if(el('dropdown').inert)return;
+ clearTimeout(closeTimer);
+ movingPanel=true;
+ paintMenu();
+ // A layout change under a stationary cursor can cause a synthetic leave.
+ // Resume normal mouse dismissal once the new edge has painted.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{movingPanel=false}));
+});
+el('captainRail').addEventListener('captain:peek',()=>{menu(false);hideUsage()});
+function openLauncher(button){
+ menu(true,'tasks');
+ if(button.classList.contains('captain-more'))el('listTab').click();
+}
+function sideDock(){
+ const edge=el('notch').dataset.dock;
+ return edge==='left'||edge==='right';
+}
+function containsPoint(rect,point,margin=0){
+ return point&&point.x>=rect.left-margin&&point.x<rect.right+margin&&
+  point.y>=rect.top-margin&&point.y<rect.bottom+margin;
+}
+function inSidePanel(point){
+ return !!point&&containsPoint(el('dropdown').getBoundingClientRect(),point,3);
+}
+// Keep one continuous hit area across adjacent faces. All measurements use
+// viewport coordinates, including in the zoomed local preview.
+function sideLauncher(point,margin=0){
+ const rail=el('captainRail'),pet=el('pet');
+ if(!rail.childElementCount)return containsPoint(pet.getBoundingClientRect(),point)?pet:null;
+ const bounds=rail.getBoundingClientRect();
+ if(!containsPoint(bounds,point))return null;
+ const height=bounds.height/rail.childElementCount;
+ const button=rail.children[Math.floor((point.y-bounds.top)/height)];
+ if(!button)return null;
+ const more=button.classList.contains('captain-more');
+ const distance=el('notch').dataset.dock==='right'?bounds.right-point.x:point.x-bounds.left;
+ if(!more&&distance<=height/2+margin)return button;
+ const badge=button.querySelector(more?'.captain-overflow':'.captain-extra:not([hidden])');
+ return badge&&containsPoint(badge.getBoundingClientRect(),point)?button:null;
+}
+// On the sides the avatar disappears when the panel opens. Track the mouse
+// independently of both elements so replacing one cannot dismiss the other.
+function trackSide(e){
+ if(e.pointerType!=='mouse'||!sideDock())return;
+ sidePoint={x:e.clientX,y:e.clientY};
+ if(target&&surface==='tasks'){
+  if(inSidePanel(sidePoint)){
+   sideEntered=true;
+   clearTimeout(closeTimer);
+  }else if(sideEntered&&!movingPanel){
+   sideEntered=false;
+   dismissLater();
+  }
+  return;
+ }
+ if(e.buttons||el('connections').open)return cancelHover();
+ // Allow 3px of wobble only after the pointer has entered a visible face.
+ const button=sideLauncher(sidePoint,pendingHover?3:0);
+ if(!button)return cancelHover();
+ const more=button.classList.contains('captain-more');
+ if(pendingHover?.more===more&&Math.abs(sidePoint.y-pendingHover.y)<=16)return;
+ cancelHover();
+ const timer=setTimeout(()=>{
+  pendingHover=null;
+  const current=sidePoint&&sideLauncher(sidePoint,3);
+  if(current&&current.classList.contains('captain-more')===more)openLauncher(current);
+ },120);
+ pendingHover={timer,more,y:sidePoint.y};
+}
+window.addEventListener('pointermove',trackSide,true);
+document.documentElement.addEventListener('pointerenter',trackSide);
+document.documentElement.addEventListener('pointerleave',e=>{
+ if(e.target!==document.documentElement||e.pointerType!=='mouse'||!sideDock())return;
+ if(e.clientX>=0&&e.clientX<innerWidth&&e.clientY>=0&&e.clientY<innerHeight&&
+    inSidePanel({x:e.clientX,y:e.clientY}))return;
+ cancelHover();
+ sidePoint=null;
+ if(!sideEntered||movingPanel)return;
+ sideEntered=false;
+ const outward=el('notch').dataset.dock==='right'?e.clientX>=innerWidth-1:e.clientX<=1;
+ dismissLater(outward?520:260);
+});
+// Only real pointer movement arms hover. Layout changes and Escape can
+// expose the launcher under a stationary cursor without any user intent.
+function hoverLauncher(e){
+ if(sideDock()||e.pointerType!=='mouse'||(target&&surface==='tasks'))return;
+ const button=e.target.closest('button');
+ if(e.buttons||!button||(button!==el('pet')&&!el('notch').dataset.dock))return cancelHover();
+ const {clientX:x,clientY:y}=e;
+ if(pendingHover?.button===button&&Math.hypot(x-pendingHover.x,y-pendingHover.y)<=6)return;
+ cancelHover();
+ const timer=setTimeout(()=>{
+  pendingHover=null;
+  if(button.isConnected&&button.matches(':hover'))openLauncher(button);
+ },120);
+ pendingHover={button,x,y,timer};
+}
+for(const trigger of [el('pet'),el('captainRail')]){
+ trigger.addEventListener('pointermove',hoverLauncher);
+ trigger.addEventListener('pointerleave',()=>{if(!sideDock())cancelHover()});
+ trigger.addEventListener('pointercancel',cancelHover);
+ trigger.addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(button&&(button===el('pet')||el('notch').dataset.dock||button.classList.contains('captain-more')))
+   openLauncher(button);
+ });
+}
+window.addEventListener('blur',cancelHover);
+document.addEventListener('pointerdown',e=>{
+ cancelHover();
+ if(!el('notch').contains(e.target)&&!el('connections').open)menu(false);
+});
+el('pet').onkeydown=e=>{
+ if(e.key==='ArrowDown'){e.preventDefault();menu(true,'tasks')}
+};
+function dismissLater(delay=260){
+ clearTimeout(closeTimer);
+ closeTimer=setTimeout(()=>{
+  if(sideDock()&&inSidePanel(sidePoint))return;
+  if(el('connections').open||!el('languageMenu').hidden)return;
+  const keepFocus=el('preferences').hidden
+   ? el('dropdown').contains(document.activeElement)
+   : el('preferences').querySelector(':focus-visible');
+  if(!keepFocus)menu(false);
+ },delay);
+}
+el('notch').addEventListener('pointerenter',()=>{if(!sideDock())clearTimeout(closeTimer)});
+el('notch').onpointerleave=event=>{
+ // Touch scrolling releases the pointer while the finger is still on the list.
+ if(sideDock()||event.pointerType==='touch'||movingPanel||!target||surface!=='tasks')return;
+ dismissLater();
+};
+el('dropdown').onfocusout=e=>{
+ if(sideDock()&&inSidePanel(sidePoint))return;
+ if(e.relatedTarget && !el('notch').contains(e.relatedTarget)&&!el('connections').open)menu(false);
+};
+new ResizeObserver(paintMenu).observe(el('dropdown'));
+const meter=el('meter');
+const usageBubble=el('usageBubble');
+function showUsage(){menu(true,'usage')}
+function hideUsage(){if(surface==='usage')menu(false)}
+el('meterRegion').onpointerenter=e=>{if(e.pointerType==='mouse')showUsage()};
+el('meterRegion').onpointerleave=hideUsage;
+meter.onfocus=meter.onclick=showUsage;
+meter.onblur=hideUsage;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && !e.defaultPrevented && el('languageMenu').hidden && !el('connections').open){
+  if(el('dropdown').contains(document.activeElement)){
+   const trigger=el('notch').dataset.dock&&el('captainRail').firstElementChild;
+   (trigger||el('pet')).focus({preventScroll:true});
+   notchCaptains.hide();
+  }
+  menu(false);hideUsage();
+ }
+});
+
+function half(side,value){
+ const leaf=document.createElement('span');
+ leaf.className='half '+side;
+ leaf.dataset.value=value;
+ return leaf;
+}
+</script>
+<script src="assets/notch/usage.js?v=api-chat"></script>
+<script src="assets/notch/connections.js?v=usage-only"></script>
+<script src="assets/notch/scroll-marks.js"></script>
+</html>

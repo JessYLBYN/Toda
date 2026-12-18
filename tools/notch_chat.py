@@ -1,0 +1,229 @@
+"""Loopback-only chat and macOS notification bridge for the preview."""
+import json
+import subprocess
+import re
+import sqlite3
+from pathlib import Path
+from threading import Lock
+from uuid import uuid4
+from urllib.parse import parse_qs, urlsplit
+
+from notch_chat_store import ChatError, ChatStore, DEFAULT_DB, MAX_REQUEST
+from notch_stages import plan
+
+HELPER = Path(__file__).resolve().parents[1] / ".build/Notch Chat.app/Contents/MacOS/NotchChat"
+lock = Lock()
+active_tasks = None
+task_revision = None
+captain_ids = {p.name for p in (Path(__file__).resolve().parents[1] /
+               "assets/notch/captain-motion-01").glob("[0-9][0-9]-*") if p.is_dir()}
+
+
+def task_updates(previous, tasks):
+    """Diff full snapshots once at the source. A file-count change is not a message."""
+    def active(rows):
+        return {(t["id"], t["captainId"]): t for t in rows or []
+                if t.get("active") is not False and
+                t["status"].lower() not in ("done", "completed", "ended", "cancelled")}
+
+    old, new = active(previous), active(tasks)
+    for key in old.keys() - new.keys():
+        yield dict(author="Captain-" + str(int(key[1][:2])), kind="status", text="Ended")
+    for key, task in new.items():
+        before = old.get(key, {})
+        ask = task.get("requiresConfirmation", False)
+        prompt = task.get("confirmationText", "").strip()
+        if ask:
+            if before.get("requiresConfirmation") and before.get("confirmationText", "").strip() == prompt:
+                continue
+        elif previous is None or (before.get("status", "").lower() == task["status"].lower()
+                                  and not before.get("requiresConfirmation")):
+            continue
+        yield dict(author="Captain-" + str(int(key[1][:2])), requiresConfirmation=ask,
+                   kind="message" if ask else "status",
+                   text=(prompt or "Waiting for confirmation") if ask else task["status"].strip()[:80])
+
+
+class ChatBridge:
+    def chat_json(self, status, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def chat_local(self):
+        port = self.server.server_port
+        host = self.headers.get("Host")
+        return (host in (f"127.0.0.1:{port}", f"localhost:{port}") and
+                self.headers.get("Origin", "http://" + host) == "http://" + host and
+                self.headers.get("X-Notch-Chat") == "1")
+
+    def store(self):
+        with lock:
+            if not hasattr(self.server, "chat_store"):
+                self.server.chat_store = ChatStore(getattr(self.server, "chat_db", DEFAULT_DB))
+            return self.server.chat_store
+
+    def chat_request(self, handle):
+        if not self.chat_local():
+            return self.chat_json(403, {})
+        try:
+            handle()
+        except ChatError as error:
+            self.chat_json(error.status, {"error": error.code})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except (sqlite3.Error, OSError):
+            self.chat_json(503, {"error": "storage_unavailable"})
+        except (ValueError, RecursionError):
+            self.chat_json(400, {"error": "invalid_request"})
+
+    def chat_read(self):
+        url = urlsplit(self.path)
+        if url.path.startswith("/chat/files/"):
+            match = re.fullmatch(r"/chat/files/([1-9][0-9]{0,15})/([0-9])", url.path)
+            if not match:
+                raise ChatError(404, "file_not_found")
+            body = self.store().attachment(*map(int, match.groups()))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", "attachment")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        after = int(parse_qs(url.query).get("after", ["0"])[0])
+        if not 0 <= after < 2**53:
+            raise ChatError(400, "invalid_cursor")
+        params = parse_qs(url.query, keep_blank_values=True)
+        thread = params.get("threadId", [None])[0]
+        store = self.store()
+        bridge = getattr(self.server, "agent_chat", None) or getattr(self.server, "codex_chat", None)
+        if bridge:
+            # The attachment owns its inbox. Do not also scan agent logs for this thread.
+            with bridge.lock:
+                result = store.read(after, thread, include_choices=True)
+                visible = not thread or thread == bridge.tag
+                pending = {key: req.get("selected") for key, req in bridge.pending.items()} if visible else {}
+                state = "Failure" if not bridge.online else "Waiting" if pending else bridge.task["status"]
+                manual = getattr(bridge, "manual", False)
+                result.update(tasks=[dict(bridge.task, status=state)] if visible and not manual else [],
+                              taskRevision=bridge.task["id"]+state, pendingChoices=pending,
+                              agentSession=dict(captain=bridge.tag, binding=bridge.task["id"],
+                                                name=bridge.task["title"], online=bridge.online,
+                                                handoff=bridge.task["agentId"] if manual else None) if visible else None)
+            return self.chat_snapshot(result)
+        with lock:
+            result = store.read(after, thread)
+            if self.headers.get("X-Toda-Routes") == "1":
+                result["localSenders"] = sorted(tag for tag in self.server.local_senders if not thread or tag == thread)
+            tasks = active_tasks or []
+            if active_tasks is not None:
+                result.update(tasks=[t for t in tasks if not thread or
+                              thread == "Captain-" + str(int(t["captainId"][:2]))], taskRevision=task_revision)
+        config = self.server.connections
+        permissions = config.allowed()
+        if permissions["progress"]:
+            self.server.progress.request(self.store(), tasks)
+        self.chat_snapshot(result)
+
+    def chat_snapshot(self, result):
+        self.server.stages.project(result, self.headers.get("X-Toda-Progress"),
+                                   self.headers.get("X-Toda-Locale"))
+        self.chat_json(200, result)
+
+    def do_POST(self):
+        self.chat_request(self.chat_write)
+
+    def chat_write(self):
+        global active_tasks, task_revision
+        if self.path == "/chat/provider" and (
+                "Origin" not in self.headers or self.headers.get("Transfer-Encoding")
+                or self.headers.get("Sec-Fetch-Site") == "cross-site"
+                or self.headers.get_content_type() != "application/json"):
+            raise ChatError(403, "forbidden")
+        size = int(self.headers.get("Content-Length", "0"))
+        limit = MAX_REQUEST if self.path == "/chat/inbox" else 65536
+        if not 0 < size <= limit:
+            raise ChatError(413, "request_limit")
+        data = json.loads(self.rfile.read(size))
+        if not isinstance(data, dict):
+            raise ChatError(400, "invalid_request")
+        bridge = getattr(self.server, "agent_chat", None) or getattr(self.server, "codex_chat", None)
+        if self.path == "/chat/provider" or (self.path == "/chat/inbox" and ("provider" in data or "session" in data)):
+            raise ChatError(410, "direct_chat_removed")
+        if self.path == "/chat/handoff":
+            if not bridge or not getattr(bridge,"manual",False):
+                raise ChatError(409, "wrong_thread")
+            return self.chat_json(201, {"id":bridge.record(data)})
+        if self.path == "/chat/choice":
+            if not bridge:
+                raise ChatError(409, "choice_closed")
+            bridge.answer(data)
+            return self.chat_json(202, {"status": "submitted"})
+        if bridge and self.path == "/chat/inbox":
+            if data.get("binding") != bridge.task["id"]:
+                raise ChatError(409, "wrong_thread")
+            return self.chat_json(201, {"id": bridge.send(data)})
+        if bridge and self.path == "/tasks/active":
+            raise ChatError(409, "bound_session")
+        if self.path == "/tasks/active":
+            tasks = data.get("tasks")
+            if not isinstance(tasks, list) or len(tasks) > 512:
+                return self.chat_json(400, {})
+            seen = set()
+            for t in tasks:
+                if not (isinstance(t, dict) and all(isinstance(t.get(k), str) and t[k].strip()
+                        for k in ("id","agentId","title","model","status","captainId"))
+                        and t["captainId"] in captain_ids and t["id"] not in seen
+                        and type(t.get("requiresConfirmation", False)) is bool
+                        and isinstance(t.get("confirmationText", ""), str)
+                        and len(t.get("confirmationText", "")) <= 8000
+                        and type(t.get("startedAt")) is int and 0 <= t["startedAt"] < 2**53):
+                    return self.chat_json(400, {})
+                seen.add(t["id"])
+                progress = t.get("progress")
+                if isinstance(progress, dict) and "steps" in progress and not plan(t):
+                    return self.chat_json(400, {})
+            store = self.store()
+            with lock:
+                for message in task_updates(active_tasks, tasks):
+                    store.append(message)
+                active_tasks, task_revision = tasks, uuid4().hex
+            return self.chat_json(200, {"status":"ok"})
+        if self.path == "/chat/inbox":
+            # Never downgrade a draft for a disconnected agent to a local receipt.
+            if "binding" in data and (data.get("binding") != "mailbox" or
+                                      data.get("threadId") not in self.server.local_senders):
+                raise ChatError(409, "wrong_thread")
+            entry = self.store().append(data)
+            if data["author"] != "You":
+                with lock:
+                    self.server.local_senders.add(data["author"])
+            return self.chat_json(201, {"id": entry})
+        if self.path == "/chat/read":
+            self.store().mark_read(data)
+            return self.chat_json(200, {"status": "ok"})
+        if self.path == "/chat/reaction":
+            self.store().react(data)
+            return self.chat_json(200, {"status": "ok"})
+        if self.path not in ("/chat/enable", "/chat/notify"):
+            return self.chat_json(404, {})
+        enable = self.path == "/chat/enable"
+        text = ""
+        if not enable:
+            text = self.store().claim_notification(data.get("id"))
+            if text is None:
+                return self.chat_json(200, {"status": "skipped"})
+        try:
+            result = subprocess.run([str(HELPER), "enable" if enable else "deliver"],
+                                    input=text, capture_output=True, text=True, timeout=90 if enable else 10)
+            status = result.stdout.strip() if result.returncode == 0 else "error"
+        except (OSError, subprocess.TimeoutExpired):
+            status = "error"
+        self.chat_json(200 if status != "error" else 503, {"status":status})

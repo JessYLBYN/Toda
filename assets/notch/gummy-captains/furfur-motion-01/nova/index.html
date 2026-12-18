@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova · Furfur 六态动画</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#191820;--ink:#fffaff;--soft:#c0bfce;--muted:#aaa8bb;--stroke:#ffffff21;--panel:#23222d;--active:#332e48;--accent:#c0b1ff;--well:#100f15;--wash:#383550;--stage:#211f2b}
+:root.light{color-scheme:light;--bg:#fbf9f6;--ink:#252338;--soft:#58546d;--muted:#696379;--stroke:#2e29391e;--panel:#f0edf0;--active:#eee8ff;--accent:#6744c0;--well:#fff;--wash:#eee8ff;--stage:#f3f0f2}
+body{margin:0;font:14px/1.52 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:var(--bg)}
+main{width:min(944px,100%);margin:auto;padding:25px clamp(16px,4vw,38px)}
+header,h1,.row,.controls,.transport,.spec,.tools,footer{display:flex;align-items:center}
+header,.row,footer{justify-content:space-between}
+header{margin-bottom:24px}h1{margin:0;font:720 30px/1.35 ui-rounded,system-ui;letter-spacing:-.8px}
+h1 span{font-size:20px;margin-left:15px;color:var(--soft);font-weight:500;letter-spacing:0}
+h1 small{font-size:13px;letter-spacing:.04em;font-weight:500;margin-left:14px;color:var(--muted)}
+button,a,input{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:transparent;padding:0;border-radius:14px;touch-action:manipulation}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.icon{height:36px;width:36px;display:grid;place-items:center;border-radius:50%;background:var(--panel)}
+.icon:hover,.rate:hover{background:var(--active)}svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stage{display:grid;grid-template-columns:56% 44%;border-radius:26px;background:radial-gradient(ellipse 46% 101% at 28% 46%,var(--wash),transparent),var(--stage)}
+.hero{display:grid;place-items:center;padding:4px}
+#large{width:min(37vw,344px);aspect-ratio:1}
+aside{padding:31px 32px 31px 6px;display:flex;flex-direction:column;justify-content:center}
+h2{margin:0;font-weight:650;font-size:24px;letter-spacing:.04em}
+#detail{margin:12px 0 24px;color:var(--soft);line-height:1.75;min-height:3.5em;max-width:23em}
+#timing,.spec,footer{font-size:12px;color:var(--muted)}
+#timing{font-variant-numeric:tabular-nums}
+.spec{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:12px}
+.sample{display:grid;place-items:center;border-radius:16px;height:94px;margin-bottom:9px;background:var(--well)}
+.sample:first-child canvas{display:block}
+#mini{width:22px;height:22px}#hover{width:66px;height:66px}
+.controls{gap:16px;margin:17px 0 23px}
+.transport{gap:8px}.tools{gap:10px}
+#toggle{background:var(--accent);color:var(--bg)}#toggle svg{stroke-width:3.6px}
+.rate{background:var(--panel);min-width:62px;height:34px;border-radius:20px;font-size:13px}
+.rate[aria-pressed=true]{color:var(--accent);background:var(--active)}
+#seek{flex:1;min-width:40px;width:0;accent-color:var(--accent);height:20px;cursor:ew-resize;margin:0}
+#elapsed{font:12px ui-monospace,monospace;min-width:6ch;color:var(--soft);text-align:right}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+nav button{border:1.5px solid transparent;background:var(--panel);padding:11px 2px 12px;font-weight:550}
+nav button:hover{background:var(--active)}
+nav button[aria-pressed=true]{background:var(--active);border-color:var(--accent);color:var(--accent)}
+nav canvas{margin:0 auto 5px;display:block;width:min(10vw,86px);height:auto}
+footer{gap:8px;flex-wrap:wrap;border-top:1px solid var(--stroke);margin-top:24px;padding-top:14px}
+footer a{text-decoration-color:var(--muted);text-underline-offset:4px}
+@media(max-width:700px){
+ main{padding:18px 15px}h1{font-size:25px}h1 span{font-size:17px}h1 small{display:none}header{margin-bottom:15px}
+ .stage{grid-template-columns:1fr;background:radial-gradient(ellipse 75% 62% at 50% 30%,var(--wash),transparent),var(--stage)}
+ #large{width:min(54vw,225px)}aside{padding:0 18px 14px}h2{font-size:20px}
+ #detail{min-height:3.2em;margin:4px 0 8px;font-size:13px;max-width:none;line-height:1.6}
+ .sample{height:70px;margin-bottom:4px;border-radius:12px}
+ .controls{gap:9px;margin:12px 0 15px}.tools{gap:7px}.rate{min-width:48px}.transport{gap:6px}
+ nav{grid-template-columns:repeat(3,1fr);gap:7px}
+ nav canvas{width:53px;margin:0 auto 2px}nav button{padding:6px 0 7px;font-size:12px}footer{margin-top:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1>Furfur<span>/　Nova</span><small>三叠泡泡糖</small></h1>
+ <button id="light" aria-label="浅色背景" aria-pressed="false" class="icon" title="切换深浅背景"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3 A9 9 0 0 0 12 21 Z"/></svg></button>
+</header>
+<section class="stage" aria-label="动画预览">
+ <div class="hero"><canvas id="large" width="688" height="688" aria-label="Nova 动画"></canvas></div>
+ <aside>
+  <div class="row"><h2 id="label" aria-live="polite"></h2><span id="timing"></span></div>
+  <p id="detail"></p>
+  <div class="spec">
+   <div><div class="sample"><canvas id="mini" width="44" height="44"></canvas></div>刘海 · 22 pt</div>
+   <div><div class="sample"><canvas id="hover" width="132" height="132"></canvas></div>悬停 · 66 pt</div>
+  </div>
+ </aside>
+</section>
+<div class="controls">
+ <div class="transport">
+  <button class="icon" id="toggle" aria-label="暂停"><svg viewBox="0 0 24 24"><path id="toggleGlyph" d="M8 6v12M16 6v12"/></svg></button>
+  <button class="icon" id="reset" aria-label="重播" title="从头播放"><svg viewBox="0 0 24 24"><path d="M3 4v6h6 M3.5 10A8.5 8.5 0 1 1 5 17"/></svg></button>
+ </div>
+ <input id="seek" type="range" min="0" step="1" value="0" aria-label="播放进度">
+ <div class="tools"><output id="elapsed">0.00 s</output><button class="rate" id="speed" aria-label="半速播放" aria-pressed="false">1×</button></div>
+</div>
+<nav aria-label="切换状态"></nav>
+<footer><span>点击状态切换动作，拖动进度条逐帧查看</span><a id="download" download>保存透明 WebP</a></footer>
+</main>
+<script src="nova.js"></script>
+<script>
+const {states,render}=FurfurNova;
+const $=id=>document.getElementById(id);
+const descriptions={
+ running:'先蹲一下，三颗绒球错开弹起。三双眼睛弯成月牙，再一起落地。每轮弹三次。',
+ thinking:'眼睛先往上看，脑袋再歪向一边。三颗彩色小点依次冒出来。',
+ waiting:'先往右瞧，再看看左边。小圆点和弧线每转四分之一圈，Nova 就轻轻点一下头。',
+ failure:'突然睁大眼睛，整团涨成珊瑚粉。落地时挤紧双眼，抖两下再慢慢睁开。',
+ sleeping:'闭上眼睛趴低，跟着呼吸慢慢起伏。困意从头顶飘走。',
+ waking:'眯着眼蓄力，蹦起来时三道圆头短线依次亮起。落地后眨眨眼，完全清醒了。'
+};
+const targets=['large','mini','hover'].map(id=>$(id).getContext('2d'));
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+const nav=document.querySelector('nav');
+let key='failure',elapsed=0,rate=1,playing=false,previous=0,frame;
+function paint(){
+ for(const c of targets) render(c,key,elapsed);
+ $('seek').value=elapsed;
+ $('elapsed').value=(elapsed/1000).toFixed(2)+' s';
+ $('seek').setAttribute('aria-valuetext',$('elapsed').value);
+}
+function tick(now){
+ if(previous)elapsed+=Math.max(0,now-previous)*rate;
+ previous=now;
+ const {once,ms}=states[key];
+ if(once&&elapsed>=ms){elapsed=ms;paint();setPlaying(false);return}
+ elapsed%=ms;
+ paint();
+ frame=requestAnimationFrame(tick);
+}
+function setPlaying(value){
+ cancelAnimationFrame(frame);previous=0;playing=value;
+ $('toggle').setAttribute('aria-label',value?'暂停':'播放');
+ $('toggle').title=value?'暂停':'播放';
+ $('toggleGlyph').setAttribute('d',value?'M8 6v12M16 6v12':'M7 5L18 12 7 19Z');
+ if(value){
+  if(elapsed>=states[key].ms)elapsed=0;
+  frame=requestAnimationFrame(tick);
+ }
+}
+function select(k){
+ key=k;
+ const s=states[k];
+ elapsed=motion.matches?s.ms*s.poster:0;
+ $('seek').max=s.ms;
+ $('label').textContent=s.label;
+ $('timing').textContent=(s.ms/1000).toFixed(1)+' 秒　·　'+(s.once?'单次':'循环');
+ $('detail').textContent=descriptions[k];
+ $('download').href=k+'.webp';
+ $('download').download='Furfur-Nova-'+k+'.webp';
+ for(const button of nav.children) button.setAttribute('aria-pressed',button.value===k);
+ paint();setPlaying(!motion.matches);
+}
+for(const [k,state] of Object.entries(states)){
+ const b=document.createElement('button'),cv=document.createElement('canvas');
+ cv.width=cv.height=180;cv.setAttribute('aria-hidden','true');
+ render(cv.getContext('2d'),k,state.poster*state.ms);
+ b.append(cv,state.label);b.value=k;b.onclick=()=>select(k);
+ nav.append(b);
+}
+$('toggle').onclick=()=>setPlaying(!playing);
+$('reset').onclick=()=>{elapsed=0;paint();setPlaying(true)};
+$('seek').oninput=()=>{setPlaying(false);elapsed=Number($('seek').value);paint()};
+$('speed').onclick=()=>{
+ rate=rate===1 ? .5 : 1;$('speed').textContent=rate+'×';
+ $('speed').setAttribute('aria-pressed',rate===.5);
+};
+$('light').onclick=()=>$('light').setAttribute('aria-pressed',document.documentElement.classList.toggle('light'));
+motion.onchange=()=>select(key);
+document.addEventListener('visibilitychange',()=>{previous=0});
+select(key);
+</script>
+</body></html>

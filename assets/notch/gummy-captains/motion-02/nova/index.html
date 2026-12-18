@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova · 三叠泡泡糖</title>
+<style>
+:root{color-scheme:light dark;font:15px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0}header{height:32px;background:#625d6b;display:flex;justify-content:center}.notch{position:relative;width:144px;height:30px;background:#111;border-radius:0 0 12px 12px}.notch img{position:absolute;right:100%;top:3px;width:22px;height:22px;background:#111}main{max-width:520px;margin:48px auto;padding:0 18px}h1{font-size:23px}figure{display:grid;place-items:center;height:228px;background:#201e24;border-radius:8px;margin:18px 0}figure img{height:160px;width:160px}nav{display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;color:inherit;border:1px solid GrayText;background:transparent;border-radius:6px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:CanvasText;color:Canvas}
+</style><header><div class="notch"><img alt=""></div></header><main><h1>Nova · 三叠泡泡糖</h1><nav aria-label="任务状态"></nav><figure><img alt="Nova"></figure><button id="replay">重播</button></main>
+<script>
+const states={running:'执行',thinking:'思考',failure:'失败',waiting:'等待',sleeping:'休眠',waking:'唤醒'};
+const imgs=[...document.images],nav=document.querySelector('nav'),motion=matchMedia('(prefers-reduced-motion: reduce)');
+let selected='running',take=0,timer;
+function play(key){
+ selected=key;clearTimeout(timer);const n=++take;
+ imgs[1].alt='Nova · '+states[key];
+ imgs[1].onload=key==='waking'&&!motion.matches?()=>{imgs[1].onload=null;timer=setTimeout(()=>{if(n===take)for(const im of imgs)im.src='active.webp?t='+n},1800)}:null;
+ for(const im of imgs)im.src=key+(motion.matches?'-still.png':'.webp')+'?t='+n;
+ for(const b of nav.children)b.setAttribute('aria-pressed',b.value===key);
+}
+for(const [key,name] of Object.entries(states)){const b=document.createElement('button');b.value=key;b.textContent=name;b.onclick=()=>play(key);nav.append(b)}
+document.querySelector('#replay').onclick=()=>play(selected);motion.onchange=()=>play(selected);play(selected);
+</script></html>

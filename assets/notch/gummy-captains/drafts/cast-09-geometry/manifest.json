@@ -1,0 +1,106 @@
+[
+  {
+    "id": "01-bear",
+    "name": "小熊软糖",
+    "trait": "勇敢",
+    "flavour": "覆盆子",
+    "portrait": "01-bear.svg",
+    "retina": "01-bear@2x.png"
+  },
+  {
+    "id": "02-ring",
+    "name": "酸砂圆圈",
+    "trait": "不服",
+    "flavour": "酸柠檬",
+    "portrait": "02-ring.svg",
+    "retina": "02-ring@2x.png"
+  },
+  {
+    "id": "03-worm",
+    "name": "毛毛虫磨砂软糖",
+    "trait": "悠闲",
+    "flavour": "蜜瓜",
+    "portrait": "03-worm.svg",
+    "retina": "03-worm@2x.png"
+  },
+  {
+    "id": "05-pyramid",
+    "name": "圆角金字塔",
+    "trait": "沉稳",
+    "flavour": "琥珀橙",
+    "portrait": "05-pyramid.svg",
+    "retina": "05-pyramid@2x.png"
+  },
+  {
+    "id": "06-cylinder",
+    "name": "圆柱形软糖",
+    "trait": "较真",
+    "flavour": "蓝莓苏打",
+    "portrait": "06-cylinder.svg",
+    "retina": "06-cylinder@2x.png"
+  },
+  {
+    "id": "07-watermelon",
+    "name": "一牙西瓜",
+    "trait": "爽朗",
+    "flavour": "西瓜",
+    "portrait": "07-watermelon.svg",
+    "retina": "07-watermelon@2x.png"
+  },
+  {
+    "id": "08-rainbow",
+    "name": "彩虹糖带",
+    "trait": "外向",
+    "flavour": "什锦莓果",
+    "portrait": "08-rainbow.svg",
+    "retina": "08-rainbow@2x.png"
+  },
+  {
+    "id": "09-bean",
+    "name": "弯豆软糖",
+    "trait": "好奇",
+    "flavour": "青提",
+    "portrait": "09-bean.svg",
+    "retina": "09-bean@2x.png"
+  },
+  {
+    "id": "10-peach",
+    "name": "扁圆蜜桃",
+    "trait": "慵懒",
+    "flavour": "白桃",
+    "portrait": "10-peach.svg",
+    "retina": "10-peach@2x.png"
+  },
+  {
+    "id": "11-block",
+    "name": "积木软糖",
+    "trait": "机灵",
+    "flavour": "黑加仑",
+    "portrait": "11-block.svg",
+    "retina": "11-block@2x.png"
+  },
+  {
+    "id": "12-bubbles",
+    "name": "三叠泡泡糖",
+    "trait": "爱幻想",
+    "flavour": "海盐荔枝",
+    "portrait": "12-bubbles.svg",
+    "retina": "12-bubbles@2x.png"
+  },
+  {
+    "id": "13-heart",
+    "name": "心形软糖",
+    "trait": "体贴",
+    "flavour": "草莓",
+    "portrait": "13-heart.svg",
+    "retina": "13-heart@2x.png"
+  },
+  {
+    "id": "14-licorice",
+    "name": "甘草卷",
+    "trait": "俏皮",
+    "flavour": "甘草",
+    "portrait": "14-licorice.svg",
+    "retina": "14-licorice@2x.png"
+  }
+]

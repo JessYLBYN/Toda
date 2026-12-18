@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toda · 软糖小队长</title>
+<link rel="icon" href="01-bear@2x.png">
+<style>
+*{box-sizing:border-box}
+body{--bg:#f9f8f5;--ink:#252033;--muted:#726e7d;--line:#3324461d;--active:#fff;
+ margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+body.dark{--bg:#1a1821;--ink:#fcf9ff;--muted:#c3bdcd;--line:#f3dcff29;--active:#403b50}
+main{width:min(940px,100%);margin:auto;padding:28px 42px 24px}
+header,nav,.size,.sizes,.modes,footer,.top{display:flex;align-items:center}
+header,footer,.sizes,.top{justify-content:space-between}
+header{gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:20px}
+h1{margin:4px 0 0;font-weight:650;font-size:26px;letter-spacing:.035em}
+.kicker{font:650 11px/1.4 ui-rounded,system-ui,sans-serif;letter-spacing:.16em;color:var(--muted)}
+.kicker i{display:inline-block;width:15px;height:10px;border-radius:80% 38% 73% 49%;background:linear-gradient(125deg,#ffb644,#ff649d,#7e65ff);margin-right:7px;transform:rotate(-9deg)}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{border:none;background:none;padding:0}
+nav{gap:14px}
+.modes{background:var(--line);border-radius:12px;gap:2px;padding:4px}
+.modes button{border-radius:9px;padding:6px 14px;font-size:13px}
+.modes button[aria-pressed=true]{background:var(--active);box-shadow:0 1px 4px #0001;font-weight:600}
+#theme{display:grid;place-items:center;width:35px;height:35px;border:1px solid var(--line);border-radius:50%}
+#theme:before{content:"";display:block;width:16px;height:16px;border-radius:50%;border:1.6px solid currentColor;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+:focus-visible{outline:2px solid #8b65ff;outline-offset:3px}
+#cast{display:flex;flex-wrap:wrap;justify-content:center;gap:26px 0;margin:24px 0 26px}
+figure{margin:0;width:20%;text-align:center}
+figure:nth-child(n+6){width:22%}
+.art{display:flex;justify-content:center;align-items:center;gap:5px}
+.art a{display:block;line-height:0;border-radius:12px}
+.art img{display:block;width:min(12.3vw,112px);height:auto}
+figcaption{margin-top:7px;font-size:13px;font-weight:550}
+figcaption small{color:var(--muted);font:500 11px ui-monospace,monospace;margin-right:6px}
+.compare #cast{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+.compare figure{display:flex;width:100%;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}
+.compare figcaption{order:-1;text-align:left}
+.compare .art a{color:var(--muted);font-size:11px;text-decoration:none;line-height:1.75}
+.compare .art img{width:clamp(55px,8vw,86px)}
+.sizes{border-top:1px solid var(--line);padding-top:19px;gap:14px}
+.size{padding:0 12px;justify-content:center;gap:6px;height:38px;border-radius:13px}
+.size button,.size img{display:block;width:22px;height:22px}
+.size button{position:relative;border-radius:4px}
+.size button:is(:hover,:focus-visible) .pop{display:flex}
+.pop{display:none;position:absolute;align-items:center;bottom:28px;left:50%;transform:translateX(-50%);flex-direction:column;z-index:2;border:1px solid var(--line);background:var(--active);color:var(--ink);border-radius:14px;box-shadow:0 4px 15px #0002;padding:4px 7px 7px;font-size:11px;white-space:nowrap}
+.size .pop img{width:66px;height:66px}
+#black{background:#09090c}#white{background:#f2f1f6;box-shadow:inset 0 0 0 1px #41375612}
+footer{color:var(--muted);font-size:12px;margin-top:16px;gap:8px;flex-wrap:wrap}
+footer a{text-underline-offset:3px}
+@media(max-width:895px){main{padding:24px}.sizes{flex-wrap:wrap;justify-content:center}}
+@media(max-width:700px){.compare #cast{grid-template-columns:1fr}.compare .art img{width:18vw}
+ main{padding:17px 12px}header{padding-bottom:14px}h1{font-size:22px}
+ .modes button{padding:6px 10px}#cast{gap:20px 0}figure,figure:nth-child(n+6){width:33.33%}
+ .art img{width:24vw}figcaption{font-size:11px}figcaption small{font-size:9px;margin-right:3px}
+ .size{gap:clamp(0px,calc((100vw - 335px)/12),6px);padding:0 4px}
+ .size button:first-child .pop{left:0;transform:none}.size button:last-child .pop{left:auto;right:0;transform:none}
+ footer{justify-content:center;font-size:11px}}
+</style>
+<main>
+ <header>
+  <div><div class="kicker"><i></i>TODA　/　GUMMY　02</div><h1>软糖小队长</h1></div>
+  <nav aria-label="查看版本"><div class="modes">
+   <button data-view="short" aria-pressed="true">短眼</button>
+   <button data-view="wide" aria-pressed="false">大眼</button>
+   <button data-view="old" aria-pressed="false">旧版</button>
+   <button data-view="compare" aria-pressed="false">并排对照</button>
+  </div><button id="theme" aria-label="切换深浅背景" title="切换深浅背景" aria-pressed="false"></button></nav>
+ </header>
+ <section id="cast" aria-label="13 位小队长"></section>
+ <section class="sizes" aria-label="22 像素预览">
+  <div class="size" id="black" aria-label="深底"></div>
+  <div class="size" id="white" aria-label="浅底"></div>
+ </section>
+ <footer><span id="hint"></span><a href="design.md">造型笔记</a></footer>
+</main>
+<script src="roster.js"></script>
+<script>
+const get=id=>document.getElementById(id);
+const variants={short:['','短眼'],wide:['wide/','大眼'],old:['../cast-07-expressions/','旧版']};
+function render(view){
+ const comparing=view==='compare';
+ document.body.classList.toggle('compare',comparing);
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
+ const modes=comparing?['old','short','wide']:[view];
+ get('cast').replaceChildren(...roster.map(({id,name})=>{
+  const el=document.createElement('figure');
+  const links=modes.map(mode=>{
+   const [dir,label]=variants[mode];
+   return '<a title="'+name+' · '+label+'" href="'+dir+id+'.png"><img alt="'+name+' · '+label+'" src="'+dir+id+'.png">'+(comparing?label:'')+'</a>';
+  });
+  el.innerHTML='<div class="art">'+links.join('')+'</div><figcaption><small>'+id.slice(0,2)+'</small>'+name+'</figcaption>';
+  return el;
+ }));
+ const dir=variants[comparing?'short':view][0];
+ for(const target of ['black','white']){
+  get(target).replaceChildren(...roster.map(({id,name})=>{
+   const b=document.createElement('button'), src=dir+id;
+   b.setAttribute('aria-label',name+' · 查看 66 像素');
+   b.innerHTML='<img alt="" src="'+src+'@2x.png"><span class="pop"><img alt="" src="'+src+'.png">'+name+'</span>';
+   if(view!=='old')b.firstChild.srcset=src+'@1x.png 1x, '+src+'@2x.png 2x';
+   b.onclick=()=>b.focus();
+   return b;
+  }));
+ }
+ get('hint').textContent=(comparing?'短眼版 · ':'')+'刘海 22 px　/　悬停小图查看 66 px　/　点击大图查看透明原稿';
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>render(b.dataset.view));
+get('theme').onclick=()=>get('theme').setAttribute('aria-pressed',document.body.classList.toggle('dark'));
+render('short');
+</script>
+</html>

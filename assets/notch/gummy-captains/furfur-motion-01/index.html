@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Furfur · 小队长动画</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#17161c;--stage:#211f29;--surface:#2b2836;--matte:#121116;--text:#f8f6ff;--soft:#c2bfce;--hint:#a39eb2;--stroke:#ffffff17;--glow:#39334b;--accent:#cbb9ff;--dark:#302443;--wash:#ffffff09;--bar:#433f51}
+:root.day{color-scheme:light;--paper:#faf9f6;--stage:#f1eff2;--surface:#eae7ee;--matte:white;--text:#2b2436;--soft:#605770;--hint:#746982;--stroke:#17121919;--glow:#e5dff4;--accent:#7151bf;--dark:white;--wash:#fff9;--bar:#d3cde0}
+body{margin:0;color:var(--text);background:var(--paper);font:14px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,a,input{font:inherit;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;white-space:nowrap}
+button:hover,button:focus-visible{background:var(--wash);color:var(--text)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+svg{height:18px;width:18px;display:block;stroke:currentColor;fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+canvas{display:block;aspect-ratio:1}
+main{margin:auto;width:min(1060px,100%);padding:25px clamp(16px,4vw,40px)}
+header,.row,.modes,nav,.transport,.selector,footer,.brand,.inline{display:flex;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{margin-bottom:20px}
+.brand{gap:13px}
+h1{font:800 32px/1.25 ui-rounded,system-ui;letter-spacing:-1.2px;margin:0}
+.brand span{font-weight:500;font-size:14px;color:var(--soft);border-left:1px solid var(--stroke);padding-left:15px;letter-spacing:.05em}
+.brand svg{height:32px;width:32px}
+.modes{background:var(--stage);padding:4px;border-radius:30px;gap:1px}
+.modes button{border-radius:30px;font-size:13px;padding:7px 17px;color:var(--hint);font-weight:550}
+.modes button[aria-pressed=true]{background:var(--glow);color:var(--text)}
+.inline{gap:14px}
+.round{width:38px;height:38px;border-radius:50%;background:var(--stage)}
+.round:hover,.speed:hover{background:var(--glow)}
+nav{justify-content:center;gap:6px;flex-wrap:wrap;padding:11px 0 16px}
+nav button{padding:9px clamp(12px,2.1vw,23px);border-radius:20px;font-weight:550;color:var(--soft)}
+nav button[aria-pressed=true]{background:var(--accent);color:var(--dark)}
+nav button svg{width:17px;height:17px;stroke-width:2.8}
+.panel{border:1px solid var(--stroke);border-radius:27px;background:radial-gradient(ellipse 67% 82% at 48% 45%,color-mix(in srgb,var(--glow) 49%,transparent),transparent),var(--stage)}
+#gallery{padding:14px 25px 19px}
+.line{display:flex;justify-content:center;gap:1.2%}
+.line button{position:relative;flex-direction:column;gap:2px;width:18.8%;padding:2px 0 10px;border-radius:21px;transition:background .18s}
+.line button::after{position:absolute;content:'↗';font:15px system-ui;right:14px;top:8px;color:var(--hint);opacity:0}
+.line button:hover::after,.line button:focus-visible::after{opacity:1}
+.line canvas{width:min(13vw,128px);height:auto}
+.line .name{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:550;line-height:20px}
+.line .serial{font:500 11px ui-monospace,monospace;color:var(--hint)}
+#solo{padding:14px 32px 24px}
+.focus{display:grid;grid-template-columns:55% 45%;align-items:center}
+#large{width:min(38vw,365px);height:auto;margin:auto}
+aside{padding:20px 20px 14px 8px}
+.tag{font-size:13px;color:var(--soft);letter-spacing:.045em;margin-bottom:5px}
+h2{font-size:26px;margin:0;letter-spacing:.03em}
+#detail{margin:11px 0 20px;min-height:3.4em;line-height:1.75;color:var(--soft)}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:15px;text-align:center;font-size:12px;color:var(--soft)}
+.sample{display:grid;place-items:center;background:var(--matte);border-radius:16px;height:98px;margin-bottom:8px}
+#mini{width:22px;height:22px}#hover{width:66px;height:66px}
+.selector{gap:5px;justify-content:space-between;border-top:1px solid var(--stroke);padding-top:17px}
+.selector button{border:1px solid transparent;flex:1;min-width:0;border-radius:14px;padding:4px}
+.selector button[aria-pressed=true]{border-color:var(--accent);background:var(--glow)}
+.selector canvas{width:100%;height:auto;max-width:54px}
+.transport{gap:13px;margin:18px 0 17px}
+#toggle{background:var(--accent);color:var(--dark)}
+#toggle svg{stroke-width:3.7}
+.speed{font:600 13px system-ui;background:var(--stage);width:60px;height:34px;border-radius:20px}
+.speed[aria-pressed=true]{background:var(--glow);color:var(--accent)}
+#seek{min-width:50px;width:0;flex:1;margin:0;height:18px;background:transparent;appearance:none;cursor:ew-resize;--value:0%}
+#seek::-webkit-slider-runnable-track{height:5px;border-radius:100px;background:linear-gradient(90deg,var(--accent) var(--value),var(--bar) var(--value))}
+#seek::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-4px;border-radius:50%;background:var(--accent)}
+#seek::-moz-range-track{height:5px;border-radius:100px;background:var(--bar)}
+#seek::-moz-range-progress{background:var(--accent)}
+#elapsed{font:500 12px ui-monospace,monospace;color:var(--soft)}
+#elapsed b{font-weight:500;color:var(--text)}
+footer{color:var(--hint);font-size:12px;gap:10px;border-top:1px solid var(--stroke);padding:15px 0 0}
+footer a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--soft)}
+footer a:hover{color:var(--text)}
+footer svg{width:15px;height:15px}
+[hidden]{display:none!important}
+@media(max-height:780px) and (min-width:761px){
+ main{padding-top:15px;padding-bottom:12px}header{margin-bottom:5px}nav{padding-bottom:11px}
+ .line canvas{width:min(12vw,112px)}#large{width:min(37vw,334px)}
+ #gallery{padding:10px 20px}.transport{margin:12px 0}
+}
+@media(max-width:760px){
+ main{padding:16px}header{margin-bottom:8px}.brand{gap:7px}.brand span{display:none}
+ h1{font-size:26px}.brand svg{width:25px;height:25px}
+ .inline{gap:7px}.modes button{font-size:12px;padding:6px 11px}.round{width:33px;height:33px}
+ nav{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}nav button{padding:8px 0;font-size:13px}
+ nav button svg{display:none}#gallery{padding:8px 5px 10px;display:flex;flex-wrap:wrap;justify-content:center}
+ .line{display:contents}.line button{width:25%;padding:3px 0 8px}.line .name{font-size:11px;gap:3px}.serial{display:none}
+ .line canvas{width:min(20vw,108px)}.line button::after{display:none}
+ #solo{padding:12px 16px 17px}.focus{grid-template-columns:1fr}aside{padding:2px 0 12px}
+ #large{width:min(54vw,229px)}h2{font-size:21px}.tag{font-size:12px;margin-bottom:3px}
+ #detail{font-size:13px;margin:5px 0 10px;min-height:0}.spec{gap:9px}.sample{height:73px;margin-bottom:4px}
+ .selector{padding-top:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+ .selector button{padding:2px;border-radius:10px}.selector canvas{max-width:43px}
+ .transport{gap:8px;margin:13px 0}.speed{width:46px}#elapsed{font-size:11px}footer{flex-wrap:wrap}
+}
+@media(max-width:485px){.line button{width:33.333%}.line canvas{width:24vw}.line .name{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">
+  <svg viewBox="0 0 32 32" aria-hidden="true" style="stroke-width:8"><path d="M6 18v8" stroke="#ff8da8"/><path d="M16 6v20" stroke="#99efd6"/><path d="M26 13v13" stroke="#b59bff"/></svg>
+  <h1>Furfur</h1><span>小队长动画</span>
+ </div>
+ <div class="inline">
+  <div class="modes" aria-label="预览模式">
+   <button id="all" aria-pressed="true">全员</button><button id="one" aria-pressed="false">单人</button>
+  </div>
+  <button id="theme" class="round" aria-pressed="false" aria-label="浅色背景" title="切换背景"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg></button>
+ </div>
+</header>
+<nav aria-label="切换状态"></nav>
+<section class="panel" id="gallery" aria-label="全员动画"></section>
+<section class="panel" id="solo" aria-label="单人动画" hidden>
+ <div class="focus">
+  <canvas id="large" width="640" height="640" aria-label="放大预览"></canvas>
+  <aside>
+   <div class="tag" id="tag"></div>
+   <div class="row"><h2 id="title"></h2><div class="inline">
+    <button id="prev" class="round" aria-label="上一位"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="next" class="round" aria-label="下一位"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+   </div></div>
+   <p id="detail"></p>
+   <div class="spec">
+    <div><div class="sample"><canvas id="mini" width="44" height="44"></canvas></div>刘海 · 22 pt</div>
+    <div><div class="sample"><canvas id="hover" width="132" height="132"></canvas></div>悬停 · 66 pt</div>
+   </div>
+  </aside>
+ </div>
+ <div class="selector" aria-label="切换小队长"></div>
+</section>
+<div class="transport">
+ <button id="toggle" class="round" aria-label="暂停"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 6v12M16 6v12"/></svg></button>
+ <button id="reset" class="round" aria-label="重播" title="重播"><svg viewBox="0 0 24 24"><path d="M3 4v6h6 M3.5 10A8.5 8.5 0 1 1 5 17"/></svg></button>
+ <input type="range" min="0" max="6900" step="1" id="seek" aria-label="播放进度">
+ <output id="elapsed"><b id="time"></b> / <span id="duration"></span> s</output>
+ <button class="speed" id="rate" aria-pressed="false" aria-label="半速播放">1×</button>
+</div>
+<footer>
+ <span id="note"></span>
+ <a id="save" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>保存当前帧</span></a>
+</footer>
+</main>
+<script src="nova/nova.js"></script>
+<script src="cast.js"></script>
+<script src="ensemble.js"></script>
+<script>
+'use strict';
+const {cast,states,render}=FurfurMotion, $=id=>document.getElementById(id);
+const nav=document.querySelector('nav'),strip=document.querySelector('.selector');
+const icons={
+ thinking:'M4 12h.1M12 12h.1M20 12h.1',
+ failure:'M6.5 6.5l11 11M17.5 6.5l-11 11',
+ waiting:'M4 10a8 8 0 1 1 9 10M6 17h.2',
+ running:'M6 5v12M12 8v12M18 4v12',
+ sleeping:'M5 6h13L6 18h13',waking:'M6 9l1-5M12 12l7-4M12 17l5 2'
+};
+const copy={
+ thinking:'抬眼想一想，慢慢歪头。三颗小圆点跟着视线依次浮起。',
+ failure:'眼睛先睁大，再向内挤紧。轻颤两下，回弹时慢慢睁开。',
+ waiting:'看看两边，弧线和小圆点每转四分之一圈，就跟着点一下头。',
+ sleeping:'闭眼趴低，跟着呼吸缓慢起伏。两个小小的 Z 交替飘走。',
+ waking:'试着睁眼，蓄力起跳。三道短线亮起，落稳后回到清醒的神态。'
+};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const query=new URLSearchParams(location.search);
+const requested=cast.findIndex(r=>r.id===query.get('id'));
+let index=Math.max(requested,0),solo=requested>=0;
+let key=Object.hasOwn(states,query.get('state'))?query.get('state'):'running';
+let ms=0,playing=false,rate=1,frame=0,last=null;
+const tiles=[],portraits=[];
+const buttons=new Map();
+const canvas=(side)=>{
+ const cv=document.createElement('canvas');
+ cv.width=cv.height=side;cv.setAttribute('aria-hidden','true');
+ return cv;
+};
+const context=cv=>cv.getContext('2d',{willReadFrequently:true});
+const main=['large','mini','hover'].map(id=>context($(id)));
+function pressed(button,on){button.setAttribute('aria-pressed',on)}
+function name(r){return r.nickname||r.name}
+function abbr(r){return r.kind==='worm'?'毛毛虫':name(r)}
+for(const [k,s] of Object.entries(states)){
+ const b=document.createElement('button');
+ b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>'+s.label;
+ b.onclick=()=>select(k);nav.append(b);buttons.set(k,b);
+}
+let row;
+cast.forEach((r,i)=>{
+ if([0,5,9].includes(i)){row=document.createElement('div');row.className='line';$('gallery').append(row)}
+ const cv=canvas(238),b=document.createElement('button');
+ b.setAttribute('aria-label',name(r));b.title=r.name;
+ b.innerHTML='<div class="name"><span class="serial">'+r.id.slice(0,2)+'</span>'+abbr(r)+'</div>';
+ b.prepend(cv);row.append(b);tiles.push(context(cv));
+ const thumb=canvas(108),choice=document.createElement('button');
+ choice.setAttribute('aria-label',name(r));choice.title=name(r);
+ choice.append(thumb);strip.append(choice);portraits.push(choice);
+ b.onclick=choice.onclick=()=>show(true,i);
+ render(context(thumb),r.id,'thinking',0,{preview:true});
+});
+function paint(){
+ if(solo)for(const c of main)render(c,cast[index].id,key,ms);
+ else tiles.forEach((c,i)=>render(c,cast[i].id,key,ms,{preview:true}));
+ $('seek').value=ms;
+ $('seek').style.setProperty('--value',ms/states[key].ms*100+'%');
+ $('time').textContent=(ms/1000).toFixed(2);
+ $('seek').setAttribute('aria-valuetext',$('time').textContent+' 秒');
+}
+function tick(now){
+ if(last!==null&&now-last<1000/30-1.5){frame=requestAnimationFrame(tick);return}
+ if(last!==null)ms+=(now-last)*rate;
+ last=now;
+ const s=states[key];
+ if(s.once&&ms>=s.ms){ms=s.ms;paint();play(false);return}
+ ms%=s.ms;paint();frame=requestAnimationFrame(tick);
+}
+function play(on){
+ cancelAnimationFrame(frame);last=null;playing=on;
+ const label=on?'暂停':'播放';$('toggle').title=label;$('toggle').setAttribute('aria-label',label);
+ $('playIcon').setAttribute('d',on?'M8 6v12M16 6v12':'M7 5L18 12 7 19Z');
+ if(on){
+  if(ms>=states[key].ms)ms=0;
+  frame=requestAnimationFrame(tick);
+ }
+}
+function describe(){
+ const r=cast[index],s=states[key];
+ $('gallery').hidden=solo;$('solo').hidden=!solo;
+ pressed($('all'),!solo);pressed($('one'),solo);
+ portraits.forEach((b,i)=>pressed(b,i===index));
+ for(const [k,b] of buttons)pressed(b,k===key);
+ $('tag').textContent=r.id.slice(0,2)+'　'+r.flavour+'  ·  '+r.trait;
+ $('title').textContent=r.nickname?r.nickname+'　'+r.name:r.name;
+ $('detail').textContent=key==='running'?r.action:copy[key];
+ $('seek').max=s.ms;$('duration').textContent=(s.ms/1000).toFixed(2);
+ $('note').textContent=s.label+'　·　'+(s.once?'单次':'循环')+'　 /　'+(solo?'用左右方向键切换角色，Esc 返回全员':'点击任意小队长，查看大图和刘海尺寸');
+}
+function show(individual,i=index){
+ solo=individual;index=(i+cast.length)%cast.length;
+ describe();paint();last=null;
+}
+function select(k){
+ key=k;const s=states[k];
+ ms=reduced.matches?s.ms*s.poster:0;
+ describe();paint();play(!reduced.matches);
+}
+$('all').onclick=()=>show(false);
+$('one').onclick=()=>show(true);
+$('prev').onclick=()=>show(true,index-1);
+$('next').onclick=()=>show(true,index+1);
+$('toggle').onclick=()=>play(!playing);
+$('reset').onclick=()=>{ms=0;paint();play(true)};
+$('rate').onclick=()=>{
+ rate=rate===1?.5:1;$('rate').textContent=rate+'×';pressed($('rate'),rate===.5);
+};
+$('theme').onclick=()=>pressed($('theme'),document.documentElement.classList.toggle('day'));
+$('seek').oninput=()=>{play(false);ms=+$('seek').value;paint()};
+document.addEventListener('keydown',e=>{
+ if(!solo||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='Escape'){show(false);$('all').focus();return}
+ if(e.target===$('seek'))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  e.preventDefault();show(true,index+(e.key==='ArrowRight'?1:-1));
+ }
+});
+document.addEventListener('visibilitychange',()=>{last=null});
+reduced.onchange=()=>select(key);
+
+// A contact sheet uses the original material detail and its own offscreen stage.
+function sheet(k,time,scale=1,day=false){
+ const stage=document.createElement('canvas');stage.width=860*scale;stage.height=596*scale;
+ const g=context(stage),cv=canvas(280),c=context(cv);g.scale(scale,scale);
+ g.fillStyle=day?'#faf9f6':'#1c1a23';g.fillRect(0,0,860,596);
+ g.fillStyle=day?'#292432':'#fffaff';g.font='750 28px ui-rounded,system-ui';g.fillText('Furfur',29,42);
+ g.fillStyle=day?'#706681':'#c1bccc';g.font='500 15px system-ui';
+ g.fillText('/   小队长',130,41);g.textAlign='right';
+ g.fillText(states[k].label+'   ·   13 位',830,41);
+ g.fillStyle=day?'#dfdae5':'#3a3745';g.fillRect(29,60,801,1);
+ g.textAlign='center';g.imageSmoothingQuality='high';
+ cast.forEach((r,i)=>{
+  const x=i<5?106+162*i:i<9?187+162*(i-5):187+162*(i-9);
+  const y=i<5?68:i<9?239:410;
+  render(c,r.id,k,time);
+  g.drawImage(cv,x-71,y,142,142);
+  g.fillStyle=day?'#453d52':'#eeeaf5';g.font='500 14px system-ui';
+  g.fillText(abbr(r),x,y+154);
+ });
+ return stage;
+}
+$('save').onclick=()=>{
+ const cv=solo?$('large'):sheet(key,ms,2,document.documentElement.classList.contains('day'));
+ $('save').href=cv.toDataURL();$('save').download='Furfur-'+(solo?cast[index].id:'13')+'-'+key+'-'+Math.round(ms)+'.png';
+};
+select(key);
+</script>
+</body>
+</html>

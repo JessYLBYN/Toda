@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><title>Toda</title>
+<style>
+:root{color-scheme:light dark;font:13px/1.5 system-ui}body{width:256px;margin:16px}
+header{display:flex;align-items:center;justify-content:space-between}strong{font-size:15px;letter-spacing:.02em}
+button{font:inherit;border:0;background:#8882;color:inherit;border-radius:10px;padding:8px 12px;width:100%;margin:4px 0;cursor:pointer}
+button.primary{background:#1766d8;color:white}#clear{width:auto;padding:3px 9px;font-size:12px}
+p{margin:10px 0;opacity:.85}button:hover{filter:brightness(1.16)}button:disabled{opacity:.5}
+</style>
+<header><strong>Toda</strong><button id="clear">解除绑定</button></header>
+<p aria-live="polite" id="feedback"></p><div id="actions"></div>
+<script src="popup.js"></script></html>

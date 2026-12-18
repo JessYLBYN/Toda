@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 124 124">
+ <title>小熊软糖</title>
+ <defs>
+  <path id="shape" d="M18 46 C7 23 32 9 47 25 Q50 28 53 27 Q62 25 72 27 Q75 27 78 24 C96 6 119 26 106 47 Q104 50 106 54 C120 91 103 105 63 105 C21 106 5 89 17 55 Q20 50 18 46Z" fill-rule="evenodd"/>
+  <linearGradient id="field" x1="0.22" y1="0.17" x2="0.78" y2="0.83">
+   <stop stop-color="#FA396A"/><stop offset=".28" stop-color="#FA396A"/><stop offset="1" stop-color="#DF227E"/>
+  </linearGradient>
+  <radialGradient id="bloom" cx="0.22" cy="0.17" r=".76">
+   <stop stop-color="#FFAB77"/><stop offset=".27" stop-color="#FFAB77" stop-opacity=".81"/><stop offset="1" stop-color="#FFAB77" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="accent" cx="0.78" cy="0.17" r=".62">
+   <stop stop-color="#FA396A"/><stop offset="1" stop-color="#FA396A" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="124" height="124" color-interpolation-filters="sRGB">
+   <feGaussianBlur stdDeviation="1.05"/>
+  </filter>
+ </defs>
+ <g id="body" filter="url(#soft)">
+  <use xlink:href="#shape" fill="url(#field)"/>
+  <use xlink:href="#shape" fill="url(#bloom)"/>
+  <use xlink:href="#shape" fill="url(#accent)" opacity=".8"/>
+  
+ </g>
+ <g id="face" transform="translate(65 63) rotate(-6)" fill="#271D42">
+  <g transform="translate(0 -2) scale(1)"><g id="eyes"><g id="left-eye" transform="translate(-9.3 0) rotate(-4) scale(1)"><ellipse rx="8.9" ry="9.55" fill="#FFFDF6"/><ellipse id="left-pupil" cx="1" cy="-1" rx="5.2" ry="5.9"/></g><g id="right-eye" transform="translate(9.3 0) rotate(4) scale(1)"><ellipse rx="8.9" ry="9.55" fill="#FFFDF6"/><ellipse id="right-pupil" cx="1" cy="-1" rx="5.2" ry="5.9"/></g></g><g id="mouth"><path d="M-4.5 12 Q0 16.8 4.5 12" fill="none" stroke="#271D42" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+ </g>
+</svg>

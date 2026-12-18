@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peek · 动作样片</title>
+<style>
+:root{color-scheme:light dark;font:15px -apple-system,BlinkMacSystemFont,sans-serif;background:Canvas;color:CanvasText}
+*{box-sizing:border-box}body{margin:0}header{height:32px;display:flex;justify-content:center;background:#48444c}#notch{width:156px;height:30px;position:relative;background:#09090a;border-radius:0 0 13px 13px}#mini{position:absolute;right:100%;top:3px;background:#09090a;border-radius:6px;width:22px;height:22px}
+main{max-width:550px;margin:60px auto;padding:0 20px}h1{font-size:24px}fieldset{border:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}button{font:inherit;color:inherit;cursor:pointer;padding:6px 10px;border:1px solid GrayText;border-radius:6px;background:transparent}button[aria-pressed=true]{background:CanvasText;color:Canvas}figure{display:grid;place-items:center;margin:24px 0;background:#211f23;border-radius:8px;height:220px}figure img{width:160px;height:160px}#replay{margin-top:14px}
+</style><header><div id="notch"><img id="mini" alt=""></div></header>
+<main><h1>Peek · 动作样片</h1><fieldset aria-label="任务状态"></fieldset><figure><img id="large" alt="Peek"></figure><button id="replay" type="button">重播</button></main>
+<script>
+const states={thinking:'思考中',failure:'任务失败',waiting:'等待中',running:'执行中',sleeping:'夜间休眠',waking:'唤醒'};
+const motion=matchMedia('(prefers-reduced-motion: reduce)'),buttons=document.querySelector('fieldset');let current='thinking',take=0,settle;
+function show(state){
+ clearTimeout(settle);
+ current=state;
+ const session=++take, large=document.getElementById('large');
+ large.onload=state==='waking'&&!motion.matches?()=>{
+  large.onload=null;
+  settle=setTimeout(()=>{
+   if(take!==session)return;
+   for(const id of ['large','mini'])document.getElementById(id).src='pulse/awake.webp?take='+session;
+  },1700);
+ }:null;
+ const src='pulse/'+state+(motion.matches?'-still.png':'.webp')+'?take='+session;
+ for(const id of ['large','mini'])document.getElementById(id).src=src;
+ document.getElementById('large').alt='Peek · '+states[state];
+ for(const b of buttons.children)b.setAttribute('aria-pressed',b.value===state);
+}
+for(const [key,title] of Object.entries(states)){
+ const b=document.createElement('button');b.type='button';b.textContent=title;b.value=key;b.onclick=()=>show(key);buttons.append(b);
+}
+document.getElementById('replay').onclick=()=>show(current);motion.addEventListener('change',()=>show(current));show(current);
+</script></html>

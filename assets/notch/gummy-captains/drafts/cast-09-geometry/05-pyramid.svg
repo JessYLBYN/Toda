@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 124 124">
+ <title>圆角金字塔</title>
+ <defs>
+  <path id="shape" d="M43 21 C49 10 58 10 68 21 C81 35 98 58 109 79 C117 95 112 102 98 104 Q68 108 27 106 C10 105 6 98 12 82 Q24 51 43 21Z" fill-rule="evenodd"/>
+  <linearGradient id="field" x1="0.23" y1="0.8" x2="0.77" y2="0.19999999999999996">
+   <stop stop-color="#FF9D17"/><stop offset=".28" stop-color="#FF9D17"/><stop offset="1" stop-color="#FC531F"/>
+  </linearGradient>
+  <radialGradient id="bloom" cx="0.23" cy="0.8" r=".76">
+   <stop stop-color="#FFEE73"/><stop offset=".27" stop-color="#FFEE73" stop-opacity=".81"/><stop offset="1" stop-color="#FFEE73" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="accent" cx="0.77" cy="0.8" r=".62">
+   <stop stop-color="#FF9D17"/><stop offset="1" stop-color="#FF9D17" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="124" height="124" color-interpolation-filters="sRGB">
+   <feGaussianBlur stdDeviation="1.05"/>
+  </filter>
+ </defs>
+ <g id="body" filter="url(#soft)">
+  <use xlink:href="#shape" fill="url(#field)"/>
+  <use xlink:href="#shape" fill="url(#bloom)"/>
+  <use xlink:href="#shape" fill="url(#accent)" opacity=".8"/>
+  
+ </g>
+ <g id="face" transform="translate(56 73) rotate(-2)" fill="#271D42">
+  <g transform="translate(0 0) scale(1)"><g id="eyes"><g id="left-eye" transform="translate(-8.25 0) rotate(0) scale(1)"><rect x="-3.65" y="-6" width="7.3" height="12" rx="3.65"/></g><g id="right-eye" transform="translate(8.25 0) rotate(0) scale(1)"><rect x="-3.65" y="-6" width="7.3" height="12" rx="3.65"/></g></g><g id="mouth"></g></g>
+ </g>
+</svg>

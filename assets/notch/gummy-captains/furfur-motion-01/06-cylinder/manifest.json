@@ -1,0 +1,60 @@
+{
+  "skin": "Furfur",
+  "id": "06-cylinder",
+  "name": "圆柱形软糖",
+  "source": "../ensemble.js",
+  "side": 512,
+  "fps": 30,
+  "notchSize": 22,
+  "hoverSize": 66,
+  "files": [
+    {
+      "state": "thinking",
+      "label": "思考",
+      "file": "thinking.webp",
+      "durationMs": 2800,
+      "play": "loop",
+      "frames": 66
+    },
+    {
+      "state": "failure",
+      "label": "失败",
+      "file": "failure.webp",
+      "durationMs": 2100,
+      "play": "loop",
+      "frames": 56
+    },
+    {
+      "state": "waiting",
+      "label": "等待",
+      "file": "waiting.webp",
+      "durationMs": 3700,
+      "play": "loop",
+      "frames": 111
+    },
+    {
+      "state": "running",
+      "label": "执行",
+      "file": "running.webp",
+      "durationMs": 6900,
+      "play": "loop",
+      "frames": 207
+    },
+    {
+      "state": "sleeping",
+      "label": "休眠",
+      "file": "sleeping.webp",
+      "durationMs": 3800,
+      "play": "loop",
+      "frames": 114
+    },
+    {
+      "state": "waking",
+      "label": "唤醒",
+      "file": "waking.webp",
+      "durationMs": 1800,
+      "play": "once",
+      "frames": 48
+    }
+  ]
+}

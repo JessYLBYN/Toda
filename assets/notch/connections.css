@@ -1,0 +1,65 @@
+#connections {
+ --track:#a3a6b2;--line:var(--panel-rule);--secondary:var(--panel-muted);--action:#0964d6;--focus:#1688ff;
+ width:min(540px,calc(100vw - 24px));max-width:none;max-height:none;
+ padding:0;border:1px solid var(--panel-edge);border-radius:23px;
+ background:var(--panel-sheen),var(--panel-wash);color:var(--panel-text);box-shadow:0 20px 65px #10112242;
+ -webkit-backdrop-filter:var(--panel-blur);backdrop-filter:var(--panel-blur);
+ font:14px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;
+}
+#connections::backdrop {background:#10132340}
+#connections p,#connections h1 {margin:0}
+#connections button {color:inherit;border:0;background:none;font-weight:550;font-size:13px;padding:8px 12px;border-radius:10px}
+#connections button:hover {background:var(--line)}
+#connections button:disabled {opacity:.55;cursor:wait}
+#connectForm {display:flex;flex-direction:column;max-height:calc(100dvh - 30px);overflow-y:auto}
+.connect-intro,.connect-actions {display:flex;align-items:center;gap:12px}
+.connect-intro {padding:21px 22px 16px}
+.connect-intro h1 {font-size:21px;line-height:1.2;font-weight:660;letter-spacing:-.02em}
+#connectionInfo {color:var(--secondary);margin-top:5px;font-size:13px}
+#connections #rescan {margin-left:auto;flex:none;color:var(--panel-link);padding:6px 8px}
+.connect-columns,.connect-row {display:grid;grid-template-columns:minmax(0,1fr) 94px 94px;align-items:center}
+.connect-columns {padding:8px 18px 8px 26px;color:var(--secondary);font-size:12px;font-weight:550;text-align:center;background:color-mix(in srgb,var(--line) 42%,transparent)}
+#deviceLabel {text-align:left}
+#agentChoices {overflow-y:auto;overscroll-behavior:contain;padding:0 18px 0 26px;min-height:84px}
+.connect-row {min-height:48px}
+.connect-row+.connect-row {border-top:1px solid var(--line)}
+.connect-row strong {font-size:14px;font-weight:590}
+.connect-row small {display:inline-block;font-size:11.5px;margin-left:10px;color:var(--secondary)}
+.connect-row:is([data-detection=cli],[data-detection=app],[data-detection=extension]) small {color:var(--panel-link)}
+.connect-row label {height:44px;display:grid;place-items:center;position:relative;cursor:pointer}
+.connect-row input {position:absolute;opacity:0;width:38px;height:24px;cursor:pointer;margin:0}
+.connect-row i {width:34px;height:20px;border-radius:15px;background:var(--track);padding:2px;pointer-events:none}
+.connect-row i::after {content:"";display:block;width:16px;height:16px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .14s}
+.connect-row input:checked+i {background:var(--action)}
+.connect-row input:checked+i::after {transform:translateX(14px);background:var(--action-text)}
+.connect-row input:focus-visible+i {outline:2px solid var(--focus);outline-offset:3px}
+.connection-note {border-top:1px solid var(--line);padding:13px 26px 0;font-size:12px;line-height:1.6;color:var(--secondary)}
+#connections #cursorHelp,#connections #connectionError,#connections #planSharingInfo {margin-top:6px}
+#connections #cursorCommand {padding:0;font-size:12px;color:var(--panel-link);text-decoration:underline;word-break:break-all}
+#connectionError {color:var(--attention)}
+.connect-actions {padding:17px 23px 21px;gap:6px}
+#connectionCount {margin-right:auto;color:var(--secondary);font-size:12px}
+#connections #saveSetup {background:var(--action);color:var(--action-text);padding:9px 18px}
+#connections #saveSetup:hover {filter:brightness(1.13)}
+@media(prefers-color-scheme:dark){#connections {--track:#636672;--action:#afd7ff;--action-text:#102338}}
+@media(max-width:500px) {
+ .connect-intro {padding:16px 13px;gap:8px}
+ .connect-intro img {width:36px;height:36px}
+ .connect-intro h1 {font-size:17px}
+ .connect-columns,.connect-row {grid-template-columns:minmax(0,1fr) 64px 64px}
+ .connect-columns,#agentChoices {padding-inline:16px 10px}
+ .connect-row small {display:block;margin-left:0;font-size:11px}
+ .connect-row strong {font-size:13px}
+ .connect-actions,.connection-note {padding-inline:14px}
+ #connections .connect-actions button {padding-inline:9px}
+}
+@media(max-height:510px){#connectForm {overflow:auto} #agentChoices {flex:none;max-height:170px}}
+@media(prefers-reduced-motion:reduce){.connect-row i::after{transition:none}}
+
+.connection-tabs {display:flex;align-self:center;margin:0 auto 12px;padding:3px;border-radius:13px;background:var(--line)}
+#connections .connection-tabs button {min-width:86px;padding:5px 14px;font-size:12px}
+#connections .connection-tabs button[aria-pressed=true] {background:var(--panel-selected);box-shadow:var(--panel-highlight);color:var(--panel-link)}
+.connect-row[hidden] {display:none}
+#permissionInfo,#planSharingInfo {unicode-bidi:plaintext}
+
+#connectForm.api-view :is(.connect-columns,.connect-row) {grid-template-columns:minmax(0,1fr) 94px}

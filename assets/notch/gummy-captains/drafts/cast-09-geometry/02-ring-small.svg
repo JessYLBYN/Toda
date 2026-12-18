@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 124 124">
+ <title>酸砂圆圈</title>
+ <defs>
+  <path id="shape" d="M111 61 C114 89 94 111 63 111 C32 112 12 95 12 66 C12 34 33 14 60 14 C89 13 109 32 111 61Z M71 50 C71 39 62 33 51 34 C38 35 31 44 32 55 C33 67 41 72 53 71 C65 70 72 62 71 50Z" fill-rule="evenodd"/>
+  <linearGradient id="field" x1="0.15" y1="0.29" x2="0.85" y2="0.71">
+   <stop stop-color="#B1EF39"/><stop offset=".28" stop-color="#B1EF39"/><stop offset="1" stop-color="#03BD83"/>
+  </linearGradient>
+  <radialGradient id="bloom" cx="0.15" cy="0.29" r=".76">
+   <stop stop-color="#FFEE4D"/><stop offset=".27" stop-color="#FFEE4D" stop-opacity=".81"/><stop offset="1" stop-color="#FFEE4D" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="accent" cx="0.85" cy="0.29" r=".62">
+   <stop stop-color="#B1EF39"/><stop offset="1" stop-color="#B1EF39" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="124" height="124" color-interpolation-filters="sRGB">
+   <feGaussianBlur stdDeviation="0.8"/>
+  </filter>
+ </defs>
+ <g id="body" filter="url(#soft)">
+  <use xlink:href="#shape" fill="url(#field)"/>
+  <use xlink:href="#shape" fill="url(#bloom)"/>
+  <use xlink:href="#shape" fill="url(#accent)" opacity=".8"/>
+  
+ </g>
+ <g id="face" transform="translate(75 83) rotate(-16)" fill="#271D42">
+  <g transform="translate(0 0) scale(0.997)"><g id="eyes"><g id="left-eye" transform="translate(-8.25 0) rotate(0) scale(1)"><path d="M-4 -4 L3 0 L-4 4" fill="none" stroke="#271D42" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><g id="right-eye" transform="translate(8.25 0) rotate(0) scale(1)"><rect x="-4.05" y="-8.4" width="8.1" height="16.8" rx="4.05"/></g></g><g id="mouth"></g></g>
+ </g>
+</svg>

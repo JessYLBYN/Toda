@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Toda · 原会话",
+  "description": "仅在点击时把 Toda 草稿填到已绑定的对话，或将选中的回复带回 Toda。",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {"default_popup": "popup.html", "default_title": "Toda · 原会话"}
+}

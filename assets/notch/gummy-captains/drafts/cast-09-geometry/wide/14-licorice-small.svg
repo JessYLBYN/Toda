@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 124 124">
+ <title>甘草卷</title>
+ <defs>
+  <path id="shape" d="M98 77 C106 66 117 72 113 85 C106 104 83 114 61 113 C30 112 11 92 11 63 C11 34 32 12 60 12 C91 12 110 33 106 58 Q105 68 98 77Z" fill-rule="evenodd"/>
+  <linearGradient id="field" x1="0.22" y1="0.16" x2="0.78" y2="0.84">
+   <stop stop-color="#662BD7"/><stop offset=".28" stop-color="#662BD7"/><stop offset="1" stop-color="#31116F"/>
+  </linearGradient>
+  <radialGradient id="bloom" cx="0.22" cy="0.16" r=".76">
+   <stop stop-color="#BF87FF"/><stop offset=".27" stop-color="#BF87FF" stop-opacity=".81"/><stop offset="1" stop-color="#BF87FF" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="accent" cx="0.78" cy="0.16" r=".62">
+   <stop stop-color="#662BD7"/><stop offset="1" stop-color="#662BD7" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="124" height="124" color-interpolation-filters="sRGB">
+   <feGaussianBlur stdDeviation="0.8"/>
+  </filter>
+ </defs>
+ <g id="body" filter="url(#soft)">
+  <use xlink:href="#shape" fill="url(#field)"/>
+  <use xlink:href="#shape" fill="url(#bloom)"/>
+  <use xlink:href="#shape" fill="url(#accent)" opacity=".8"/>
+  <path id="curl" d="M100 75 C83 98 50 98 35 80 C18 61 32 32 56 32 C76 32 86 48 76 57 Q69 63 59 58" fill="none" stroke="#DCBFFF" opacity="0.85" stroke-linecap="round" stroke-width="6.7"/>
+ </g>
+ <g id="face" transform="translate(60 75) rotate(6)" fill="#271D42">
+  <g transform="translate(0 -2) scale(0.997)"><g id="eyes"><g id="left-eye" transform="translate(-9.3 0) rotate(0) scale(1)"><ellipse rx="8.9" ry="9.55" fill="#FFFDF6"/><ellipse id="left-pupil" cx="2" cy="0" rx="5.2" ry="5.9"/></g><g id="right-eye" transform="translate(9.3 0) rotate(0) scale(1)"><ellipse rx="8.9" ry="9.55" fill="#FFFDF6"/><ellipse id="right-pupil" cx="2" cy="0" rx="5.2" ry="5.9"/></g></g><g id="mouth"><path d="M-4.5 12 Q0 16.8 4.5 12" fill="none" stroke="#271D42" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+ </g>
+</svg>

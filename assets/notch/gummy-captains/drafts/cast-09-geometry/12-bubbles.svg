@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 124 124">
+ <title>三叠泡泡糖</title>
+ <defs>
+  <path id="shape" d="M34 48 C33 28 47 14 64 15 C83 15 94 29 92 49 C114 52 122 78 109 95 C99 109 78 112 62 99 C46 112 23 107 14 94 C2 76 10 54 34 48Z" fill-rule="evenodd"/>
+  <linearGradient id="field" x1="0.19" y1="0.25" x2="0.81" y2="0.75">
+   <stop stop-color="#66C7FE"/><stop offset=".28" stop-color="#66C7FE"/><stop offset="1" stop-color="#BB68FF"/>
+  </linearGradient>
+  <radialGradient id="bloom" cx="0.19" cy="0.25" r=".76">
+   <stop stop-color="#79FADC"/><stop offset=".27" stop-color="#79FADC" stop-opacity=".81"/><stop offset="1" stop-color="#79FADC" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="accent" cx="0.81" cy="0.25" r=".62">
+   <stop stop-color="#66C7FE"/><stop offset="1" stop-color="#66C7FE" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="124" height="124" color-interpolation-filters="sRGB">
+   <feGaussianBlur stdDeviation="1.05"/>
+  </filter>
+ </defs>
+ <g id="body" filter="url(#soft)">
+  <use xlink:href="#shape" fill="url(#field)"/>
+  <use xlink:href="#shape" fill="url(#bloom)"/>
+  <use xlink:href="#shape" fill="url(#accent)" opacity=".8"/>
+  
+ </g>
+ <g id="face" transform="translate(62 69) rotate(-6)" fill="#271D42">
+  <g transform="translate(0 0) scale(1)"><g id="eyes"><g id="left-eye" transform="translate(-8.25 0) rotate(0) scale(1)"><rect x="-3.65" y="-9" width="7.3" height="18" rx="3.65"/></g><g id="right-eye" transform="translate(8.25 0) rotate(0) scale(1)"><rect x="-3.65" y="-9" width="7.3" height="18" rx="3.65"/></g></g><g id="mouth"></g></g>
+ </g>
+</svg>

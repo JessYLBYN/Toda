@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Furfur · Toda 小队长</title>
+<link rel="icon" href="01-bear@2x.png">
+<style>
+*{box-sizing:border-box}
+body{
+ --paper:#1b1921;--ink:#fffafa;--faint:#bcb7c7;--line:#ffffff22;--tab:#3e3948;
+ margin:0;background:var(--paper);color:var(--ink);
+ font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif
+}
+body.light{--paper:#f9f7f4;--ink:#292434;--faint:#6b6375;--line:#3324461c;--tab:#fff}
+main{width:min(100%,1000px);margin:auto;padding:26px 38px}
+header,nav,.switch,h1,.strip,footer{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:15px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid var(--line)}
+h1{margin:0;gap:20px;font:750 34px/1.15 ui-rounded,system-ui,sans-serif;letter-spacing:-1px}
+h1 span,.meta{font:500 13px/1.5 -apple-system,"PingFang SC",sans-serif;letter-spacing:.04em;color:var(--faint)}
+.meta{display:none}
+button,a{color:inherit;cursor:pointer;font:inherit;text-underline-offset:3px}
+button{border:none;background:none;padding:0}
+nav{gap:12px}
+.switch{gap:3px;border-radius:13px;background:var(--line);padding:4px}
+.switch button{border-radius:10px;padding:6px 16px;font-size:13px;color:var(--faint)}
+.switch button[aria-pressed=true]{background:var(--tab);color:var(--ink);box-shadow:0 1px 5px #0001;font-weight:600}
+#theme{display:grid;place-items:center;width:35px;height:35px;border:1px solid var(--line);border-radius:50%}
+#theme:before{content:"";width:15px;height:15px;border:1.5px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+:focus-visible{outline:2px solid #a078ff;outline-offset:4px}
+#cast{display:flex;flex-wrap:wrap;justify-content:center;gap:23px 0;padding:21px 0 28px}
+figure{margin:0;width:20%;text-align:center}
+figure:nth-child(n+6){width:23.5%}
+.art{display:flex;justify-content:center}
+.art a{display:block;line-height:0;border-radius:15px}
+.art img{display:block;width:min(15.3vw,151px);height:auto}
+figcaption{margin-top:5px;font-weight:550;font-size:14px}
+figcaption small{font:500 11px ui-monospace,monospace;color:var(--faint);margin-right:7px}
+.paired #cast{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.paired figure{display:flex;align-items:center;justify-content:space-between;width:100%;border-bottom:1px solid var(--line);padding:12px 0}
+.paired figcaption{order:-1;text-align:left}
+.paired .art{gap:9px}
+.paired .art a{line-height:1.55;text-decoration:none;color:var(--faint);font-size:12px}
+.paired .art img{width:min(12vw,118px)}
+#notch{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:18px}
+.strip{height:46px;gap:9px;justify-content:center;padding:0 15px;border-radius:14px}
+#night{background:#08080b}#day{background:#f8f7fa;box-shadow:inset 0 0 0 1px #4d386318}
+.strip button{position:relative;border-radius:5px}
+.strip img,.strip button{display:block;width:22px;height:22px}
+.strip button:is(:hover,:focus-visible,[aria-expanded=true]) .bubble{display:grid}
+.bubble{display:none;justify-items:center;position:absolute;bottom:31px;left:50%;transform:translateX(-50%);background:var(--tab);color:var(--ink);z-index:1;border-radius:15px;box-shadow:0 4px 18px #0003;padding:6px 10px 10px;white-space:nowrap;font-size:12px}
+.strip .bubble img{width:66px;height:66px}
+footer{margin-top:14px;font-size:12px;color:var(--faint)}
+.sheet nav,.sheet footer{display:none}.sheet .meta{display:inline}
+@media(max-width:945px){
+ main{padding:20px 24px}#notch{flex-wrap:wrap;justify-content:center}.strip{gap:6px}
+}
+@media(max-width:815px){.paired #cast{grid-template-columns:1fr}.paired .art img{width:min(23vw,116px)}}
+@media(max-width:700px){
+ main{padding:20px 12px}h1{gap:14px;font-size:29px}header{padding-bottom:14px}
+ .switch button{padding:6px 12px}#cast{gap:18px 0}figure,figure:nth-child(n+6){width:33.33%}
+ .art img{width:28vw}figcaption{font-size:11px}figcaption small{font-size:9px;margin-right:4px}
+ .strip{height:38px;gap:clamp(0px,calc((100vw - 330px)/12),7px);padding:0 5px}
+ footer{font-size:11px;justify-content:center;gap:8px}
+}
+.strip button:first-child .bubble,.strip button:nth-child(2) .bubble{left:0;transform:none}
+.strip button:last-child .bubble,.strip button:nth-last-child(2) .bubble{left:auto;right:0;transform:none}
+</style>
+<main>
+ <header>
+  <h1>Furfur<span>Toda　/　绒毛小队长</span></h1>
+  <span class="meta">稍长绒　·　加强反光　　/　　13 位</span>
+  <nav aria-label="材质对照">
+   <div class="switch">
+    <button data-mode="fur" aria-pressed="true">Furfur</button>
+    <button data-mode="smooth" aria-pressed="false">光滑原稿</button>
+    <button data-mode="pair" aria-pressed="false">并排对照</button>
+   </div>
+   <button id="theme" title="切换深浅背景" aria-label="浅色背景" aria-pressed="false"></button>
+  </nav>
+ </header>
+ <section id="cast" aria-label="13 位小队长"></section>
+ <section id="notch" aria-label="刘海尺寸">
+  <div class="strip" id="night" aria-label="深底"></div>
+  <div class="strip" id="day" aria-label="浅底"></div>
+ </section>
+ <footer><span>刘海 22 px　·　悬停小图查看 66 px　·　点击大图打开透明原稿</span>
+  <a href="sizes@2x.png">查看全员尺寸对照</a></footer>
+</main>
+<script src="roster.js"></script>
+<script>
+const variants={fur:['','Furfur'],smooth:['../cast-09-geometry/','光滑']};
+const find=id=>document.getElementById(id);
+const controls=document.querySelectorAll('[data-mode]');
+const params=new URLSearchParams(location.search);
+document.body.classList.toggle('sheet',params.has('sheet'));
+function draw(mode){
+ const pair=mode==='pair';
+ const views=pair?['smooth','fur']:[mode];
+ document.body.classList.toggle('paired',pair);
+ controls.forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===mode));
+ find('cast').replaceChildren(...roster.map(({id,name})=>{
+  const figure=document.createElement('figure');
+  const art=views.map(view=>{
+   const [dir,label]=variants[view], src=dir+id+'.png';
+   return '<a href="'+src+'"><img src="'+src+'" alt="'+name+' · '+label+'">'+(pair?label:'')+'</a>';
+  });
+  figure.innerHTML='<div class="art">'+art.join('')+'</div><figcaption><small>'+id.slice(0,2)+'</small>'+name+'</figcaption>';
+  return figure;
+ }));
+ const base=variants[pair?'fur':mode][0];
+ for(const strip of document.querySelectorAll('.strip')){
+  strip.replaceChildren(...roster.map(({id,name})=>{
+   const button=document.createElement('button'), src=base+id;
+   button.setAttribute('aria-label',name+' · 查看 66 像素');
+   button.innerHTML='<img alt="" src="'+src+'@1x.png" srcset="'+src+'@1x.png 1x, '+src+'@2x.png 2x"><span class="bubble"><img alt="" src="'+src+'.png">'+name+'</span>';
+   button.onpointerdown=e=>{if(e.pointerType!=='mouse')button.setAttribute('aria-expanded','true')};
+   button.onblur=()=>button.removeAttribute('aria-expanded');
+   button.onclick=()=>button.focus();
+   return button;
+  }));
+ }
+}
+controls.forEach(button=>button.onclick=()=>draw(button.dataset.mode));
+find('theme').onclick=()=>find('theme').setAttribute('aria-pressed',document.body.classList.toggle('light'));
+draw('fur');
+</script>
+</html>

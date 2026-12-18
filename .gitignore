@@ -1,0 +1,13 @@
+# Machine-specific usage data written by older preview versions.
+/assets/notch/usage-snapshot.js
+# Private, portable usage exports.
+*.toda.jsonl
+__pycache__/
+.DS_Store
+/.build/
+/output/*
+!/output/Toda-*.html
+/.playwright-cli/
+.env
+.env.*
+/assets/notch/captain-motion-*.zip

@@ -1,0 +1,29 @@
+/* Keep a clear lane in the existing right padding or the gap between columns. */
+.scroll-region {scrollbar-width:none;--mark-width:11px;--mark-right:6px}
+.scroll-region::-webkit-scrollbar {display:none}
+#runningTasks,#usagePanel,#usageReports,#agentUsage,#modelUsage {--mark-width:12px;--mark-right:-17px}
+#chatMembers {--mark-width:6.5px;--mark-right:1px}
+#messages {--mark-width:10px;--mark-right:2px}
+#languageMenu {--mark-width:10px;--mark-right:5px}
+#agentChoices,#connectForm {--mark-width:10px;--mark-right:4px}
+@media(max-width:650px) {
+ #runningTasks,#usagePanel,#usageReports,#agentUsage,#modelUsage {--mark-width:6px;--mark-right:-9px}
+ #portraits,.pref-body {--mark-width:7px;--mark-right:2px}
+}
+@media(max-width:500px) {
+ #chatMembers {--mark-width:5px}
+ #messages,#agentChoices,#connectForm {--mark-width:7px;--mark-right:2px}
+}
+.scroll-marks {
+ position:absolute;z-index:4;pointer-events:none;user-select:none;
+ display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;
+ color:var(--panel-text);opacity:0;transition:opacity .2s ease-out;
+}
+.scroll-marks.visible {opacity:1;transition-duration:.09s}
+.scroll-marks i {
+ --weight:0;
+ width:calc(3px + (100% - 3px) * var(--weight));
+ height:1.5px;border-radius:2px;background:currentColor;
+ opacity:calc(.26 + .7 * var(--weight));
+}
+@media(prefers-reduced-motion:reduce) {.scroll-marks {transition:none}}

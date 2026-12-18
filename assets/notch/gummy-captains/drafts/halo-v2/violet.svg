@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+ <defs><path id="s" d="M10 60C10 40 24 20 43 19C56 18 65 24 72 35C85 27 98 29 107 39C123 57 120 78 107 88C95 99 78 97 63 88C45 96 26 90 17 79C12 73 10 67 10 60Z"/>
+ <linearGradient id="c" x1=".08" y1=".68" x2=".97" y2=".35" gradientUnits="objectBoundingBox"><stop stop-color="#E8BEFF"/><stop offset=".37" stop-color="#B88BF7"/><stop offset=".70" stop-color="#E8BEFF"/><stop offset="1" stop-color="#8385F0"/></linearGradient>
+ <radialGradient id="b" cx=".23" cy=".83" r=".66"><stop stop-color="#FFD1ED" stop-opacity=".68"/><stop offset=".8" stop-color="#FFD1ED" stop-opacity="0"/></radialGradient>
+ <linearGradient id="r" x1="0" y1=".8" x2="1" y2=".35"><stop stop-color="#FFD1ED"/><stop offset=".48" stop-color="#B6A1FF"/><stop offset="1" stop-color="#8385F0"/></linearGradient>
+ <filter id="outer" filterUnits="userSpaceOnUse" x="-18" y="-18" width="166" height="166" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/></filter>
+ <filter id="inner" filterUnits="userSpaceOnUse" x="-18" y="-18" width="166" height="166" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2.4"/></filter>
+ <clipPath id="inside"><path d="M10 60C10 40 24 20 43 19C56 18 65 24 72 35C85 27 98 29 107 39C123 57 120 78 107 88C95 99 78 97 63 88C45 96 26 90 17 79C12 73 10 67 10 60Z"/></clipPath></defs>
+ <g transform="translate(4 6) scale(.94)" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <use xlink:href="#s" fill="none" stroke="url(#r)" stroke-width="9" opacity=".51" filter="url(#outer)"/>
+ <g clip-path="url(#inside)" opacity=".84"><use xlink:href="#s" fill="url(#c)" opacity=".91"/>
+ <use xlink:href="#s" fill="url(#b)"/><use xlink:href="#s" fill="none" stroke="url(#r)" stroke-width="5" filter="url(#inner)" opacity=".75"/></g>
+ <g transform="translate(64 65) rotate(4)">
+ <path d="M-19 -4Q-18 -7 -15 -5L-2 0Q-1 6 -8 8Q-15 10 -19 4Q-21 1 -19 -4ZM2 0L14 -7Q18 -9 19 -5Q22 2 17 6Q12 11 6 7Q2 5 2 0Z" fill="#FFF7FC"/>
+ <ellipse cx="-9" cy="2" rx="4.9" ry="4.6" fill="#211B2B"/><ellipse cx="11" cy="1" rx="4.9" ry="4.6" fill="#211B2B"/>
+ <path d="M-4 12Q0 16 4 11" fill="none" stroke="#211B2B" stroke-width="2.5" stroke-linecap="round"/></g></g></svg>

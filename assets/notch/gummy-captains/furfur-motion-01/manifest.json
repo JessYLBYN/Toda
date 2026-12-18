@@ -1,0 +1,768 @@
+{
+  "skin": "Furfur",
+  "side": 512,
+  "fps": 30,
+  "notchSize": 22,
+  "hoverSize": 66,
+  "scripts": [
+    "nova/nova.js",
+    "cast.js",
+    "ensemble.js"
+  ],
+  "characters": [
+    {
+      "id": "01-bear",
+      "name": "小熊软糖",
+      "trait": "勇敢",
+      "flavour": "覆盆子",
+      "nickname": "",
+      "portrait": "01-bear/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 66,
+          "file": "01-bear/thinking.webp",
+          "still": "01-bear/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "01-bear/failure.webp",
+          "still": "01-bear/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "01-bear/waiting.webp",
+          "still": "01-bear/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "01-bear/running.webp",
+          "still": "01-bear/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "01-bear/sleeping.webp",
+          "still": "01-bear/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "01-bear/waking.webp",
+          "still": "01-bear/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "02-ring",
+      "name": "酸砂圆圈",
+      "trait": "不服",
+      "flavour": "酸柠檬",
+      "nickname": "",
+      "portrait": "02-ring/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 67,
+          "file": "02-ring/thinking.webp",
+          "still": "02-ring/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "02-ring/failure.webp",
+          "still": "02-ring/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "02-ring/waiting.webp",
+          "still": "02-ring/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "02-ring/running.webp",
+          "still": "02-ring/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "02-ring/sleeping.webp",
+          "still": "02-ring/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 49,
+          "file": "02-ring/waking.webp",
+          "still": "02-ring/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "03-worm",
+      "name": "毛毛虫磨砂软糖",
+      "trait": "悠闲",
+      "flavour": "蜜瓜",
+      "nickname": "",
+      "portrait": "03-worm/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 82,
+          "file": "03-worm/thinking.webp",
+          "still": "03-worm/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 57,
+          "file": "03-worm/failure.webp",
+          "still": "03-worm/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "03-worm/waiting.webp",
+          "still": "03-worm/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "03-worm/running.webp",
+          "still": "03-worm/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "03-worm/sleeping.webp",
+          "still": "03-worm/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "03-worm/waking.webp",
+          "still": "03-worm/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "05-pyramid",
+      "name": "圆角金字塔",
+      "trait": "沉稳",
+      "flavour": "琥珀橙",
+      "nickname": "",
+      "portrait": "05-pyramid/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 67,
+          "file": "05-pyramid/thinking.webp",
+          "still": "05-pyramid/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 57,
+          "file": "05-pyramid/failure.webp",
+          "still": "05-pyramid/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "05-pyramid/waiting.webp",
+          "still": "05-pyramid/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "05-pyramid/running.webp",
+          "still": "05-pyramid/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "05-pyramid/sleeping.webp",
+          "still": "05-pyramid/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "05-pyramid/waking.webp",
+          "still": "05-pyramid/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "06-cylinder",
+      "name": "圆柱形软糖",
+      "trait": "较真",
+      "flavour": "蓝莓苏打",
+      "nickname": "",
+      "portrait": "06-cylinder/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 66,
+          "file": "06-cylinder/thinking.webp",
+          "still": "06-cylinder/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "06-cylinder/failure.webp",
+          "still": "06-cylinder/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "06-cylinder/waiting.webp",
+          "still": "06-cylinder/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "06-cylinder/running.webp",
+          "still": "06-cylinder/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "06-cylinder/sleeping.webp",
+          "still": "06-cylinder/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "06-cylinder/waking.webp",
+          "still": "06-cylinder/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "07-watermelon",
+      "name": "一牙西瓜",
+      "trait": "爽朗",
+      "flavour": "西瓜",
+      "nickname": "",
+      "portrait": "07-watermelon/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 65,
+          "file": "07-watermelon/thinking.webp",
+          "still": "07-watermelon/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 55,
+          "file": "07-watermelon/failure.webp",
+          "still": "07-watermelon/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "07-watermelon/waiting.webp",
+          "still": "07-watermelon/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "07-watermelon/running.webp",
+          "still": "07-watermelon/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "07-watermelon/sleeping.webp",
+          "still": "07-watermelon/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "07-watermelon/waking.webp",
+          "still": "07-watermelon/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "08-rainbow",
+      "name": "彩虹糖带",
+      "trait": "外向",
+      "flavour": "什锦莓果",
+      "nickname": "",
+      "portrait": "08-rainbow/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 67,
+          "file": "08-rainbow/thinking.webp",
+          "still": "08-rainbow/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 57,
+          "file": "08-rainbow/failure.webp",
+          "still": "08-rainbow/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "08-rainbow/waiting.webp",
+          "still": "08-rainbow/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "08-rainbow/running.webp",
+          "still": "08-rainbow/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "08-rainbow/sleeping.webp",
+          "still": "08-rainbow/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 49,
+          "file": "08-rainbow/waking.webp",
+          "still": "08-rainbow/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "09-bean",
+      "name": "弯豆软糖",
+      "trait": "好奇",
+      "flavour": "青提",
+      "nickname": "Peek",
+      "portrait": "09-bean/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 66,
+          "file": "09-bean/thinking.webp",
+          "still": "09-bean/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "09-bean/failure.webp",
+          "still": "09-bean/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "09-bean/waiting.webp",
+          "still": "09-bean/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "09-bean/running.webp",
+          "still": "09-bean/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "09-bean/sleeping.webp",
+          "still": "09-bean/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "09-bean/waking.webp",
+          "still": "09-bean/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "10-peach",
+      "name": "扁圆蜜桃",
+      "trait": "慵懒",
+      "flavour": "白桃",
+      "nickname": "",
+      "portrait": "10-peach/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 67,
+          "file": "10-peach/thinking.webp",
+          "still": "10-peach/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "10-peach/failure.webp",
+          "still": "10-peach/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "10-peach/waiting.webp",
+          "still": "10-peach/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "10-peach/running.webp",
+          "still": "10-peach/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "10-peach/sleeping.webp",
+          "still": "10-peach/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "10-peach/waking.webp",
+          "still": "10-peach/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "11-block",
+      "name": "积木软糖",
+      "trait": "机灵",
+      "flavour": "黑加仑",
+      "nickname": "",
+      "portrait": "11-block/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 65,
+          "file": "11-block/thinking.webp",
+          "still": "11-block/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 55,
+          "file": "11-block/failure.webp",
+          "still": "11-block/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "11-block/waiting.webp",
+          "still": "11-block/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "11-block/running.webp",
+          "still": "11-block/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "11-block/sleeping.webp",
+          "still": "11-block/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "11-block/waking.webp",
+          "still": "11-block/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "12-bubbles",
+      "name": "三叠泡泡糖",
+      "trait": "爱幻想",
+      "flavour": "海盐荔枝",
+      "nickname": "Nova",
+      "portrait": "nova/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 84,
+          "file": "nova/thinking.webp",
+          "still": "nova/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 63,
+          "file": "nova/failure.webp",
+          "still": "nova/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "nova/waiting.webp",
+          "still": "nova/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "nova/running.webp",
+          "still": "nova/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "nova/sleeping.webp",
+          "still": "nova/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 50,
+          "file": "nova/waking.webp",
+          "still": "nova/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "13-heart",
+      "name": "心形软糖",
+      "trait": "体贴",
+      "flavour": "草莓",
+      "nickname": "",
+      "portrait": "13-heart/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 67,
+          "file": "13-heart/thinking.webp",
+          "still": "13-heart/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "13-heart/failure.webp",
+          "still": "13-heart/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "13-heart/waiting.webp",
+          "still": "13-heart/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "13-heart/running.webp",
+          "still": "13-heart/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "13-heart/sleeping.webp",
+          "still": "13-heart/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 49,
+          "file": "13-heart/waking.webp",
+          "still": "13-heart/waking-still.png"
+        }
+      }
+    },
+    {
+      "id": "14-licorice",
+      "name": "甘草卷",
+      "trait": "俏皮",
+      "flavour": "甘草",
+      "nickname": "",
+      "portrait": "14-licorice/portrait.png",
+      "states": {
+        "thinking": {
+          "label": "思考",
+          "durationMs": 2800,
+          "play": "loop",
+          "frames": 66,
+          "file": "14-licorice/thinking.webp",
+          "still": "14-licorice/thinking-still.png"
+        },
+        "failure": {
+          "label": "失败",
+          "durationMs": 2100,
+          "play": "loop",
+          "frames": 56,
+          "file": "14-licorice/failure.webp",
+          "still": "14-licorice/failure-still.png"
+        },
+        "waiting": {
+          "label": "等待",
+          "durationMs": 3700,
+          "play": "loop",
+          "frames": 111,
+          "file": "14-licorice/waiting.webp",
+          "still": "14-licorice/waiting-still.png"
+        },
+        "running": {
+          "label": "执行",
+          "durationMs": 6900,
+          "play": "loop",
+          "frames": 207,
+          "file": "14-licorice/running.webp",
+          "still": "14-licorice/running-still.png"
+        },
+        "sleeping": {
+          "label": "休眠",
+          "durationMs": 3800,
+          "play": "loop",
+          "frames": 114,
+          "file": "14-licorice/sleeping.webp",
+          "still": "14-licorice/sleeping-still.png"
+        },
+        "waking": {
+          "label": "唤醒",
+          "durationMs": 1800,
+          "play": "once",
+          "frames": 48,
+          "file": "14-licorice/waking.webp",
+          "still": "14-licorice/waking-still.png"
+        }
+      }
+    }
+  ]
+}
