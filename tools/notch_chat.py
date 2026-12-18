@@ -3,6 +3,7 @@ import hashlib
 import json
 import subprocess
 import re
+import os
 import sqlite3
 from pathlib import Path
 from threading import Lock
@@ -230,6 +231,11 @@ class ChatBridge:
             text = self.store().claim_notification(data.get("id"))
             if text is None:
                 return self.chat_json(200, {"status": "skipped"})
+        if os.name == "nt" and os.environ.get("TODA_WINDOWS_APP") == "1":
+            # Notify the tray through the private parent pipe. No chat contents on the lock screen.
+            if not enable:
+                print("TODA_CONFIRMATION", flush=True)
+            return self.chat_json(200, {"status": "authorized" if enable else "delivered"})
         try:
             result = subprocess.run([str(HELPER), "enable" if enable else "deliver"],
                                     input=text, capture_output=True, text=True, timeout=90 if enable else 10)

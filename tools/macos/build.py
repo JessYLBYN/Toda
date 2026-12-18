@@ -93,7 +93,7 @@ def build(work, app, identity, check=False):
     print(app, flush=True)
 
 
-def package(work, app, identity, profile):
+def package(work, app, identity, profile, preview=False):
     scripts = work / 'scripts'
     scripts.mkdir()
     shutil.copyfile(SRC / 'postinstall', scripts / 'postinstall')
@@ -106,11 +106,15 @@ def package(work, app, identity, profile):
         '--install-location', '/Applications', '--identifier', APP_ID + '.pkg', '--version', VERSION_NO,
         '--ownership', 'recommended', work / 'Toda-component.pkg')
     suffix = '' if identity else '-local'
-    filename = f'Toda-v{VERSION_NO}-macOS{suffix}.pkg'
+    tag = VERSION_NO
+    if preview:
+        suffix = ""
+        tag += f"-preview.{VERSION_INFO['preview']}"
+    filename = f'Toda-v{tag}-macOS{suffix}.pkg'
     product = work / filename
     output = ROOT / 'output' / filename
     output.parent.mkdir(exist_ok=True)
-    if output.exists() and identity:
+    if output.exists() and (identity or preview):
         raise SystemExit('A release package already exists. It was not replaced.')
     opts = ['--sign', identity, '--timestamp'] if identity else []
     run('productbuild', '--distribution', SRC / 'Distribution.xml', '--package-path', work, *opts, product)
@@ -133,6 +137,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--check', action='store_true', help='Isolated AppKit / WebKit tests')
     modes.add_argument('--pkg', action='store_true', help='Unsigned local test installer')
+    modes.add_argument('--preview', action='store_true', help='Clearly labeled, unnotarized prerelease')
     modes.add_argument('--release', action='store_true', help='Sign and submit the package for notarization')
     parser.add_argument('--app-identity')
     parser.add_argument('--installer-identity')
@@ -140,6 +145,10 @@ def main():
     args = parser.parse_args()
     if not VERSION.fullmatch(VERSION_NO):
         parser.error('Invalid version.')
+    if args.preview and not (type(VERSION_INFO.get("preview")) is int and VERSION_INFO["preview"] > 0):
+        parser.error("An explicit preview number is required.")
+    if args.release and "preview" in VERSION_INFO:
+        parser.error("Remove preview from the manifest before a production release.")
     signing = (args.app_identity, args.installer_identity, args.notary_profile)
     if args.release and not all(signing):
         parser.error('Provide both Developer ID identities and the Keychain profile name.')
@@ -149,8 +158,8 @@ def main():
     work = Path(tempfile.mkdtemp(prefix='mac-surface-', dir=ROOT / '.build'))
     app = work / 'root/Toda.app'
     build(work, app, args.app_identity, args.check)
-    if args.pkg or args.release:
-        package(work, app, args.installer_identity, args.notary_profile)
+    if args.pkg or args.preview or args.release:
+        package(work, app, args.installer_identity, args.notary_profile, args.preview)
     if args.check:
         with tempfile.TemporaryDirectory(dir=work) as home:
             env = dict(HOME=home, TMPDIR=home, LANG='zh_CN.UTF-8', PATH='/usr/bin:/bin:/usr/sbin:/sbin',

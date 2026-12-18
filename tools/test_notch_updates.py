@@ -30,8 +30,8 @@ class ReleaseChecks(unittest.TestCase):
         self.release()
 
     @staticmethod
-    def listing(number="0.10.0", macos=False, **extra):
-        url = download_url(number, macos)
+    def listing(number="0.10.0", macos=False, windows=False, **extra):
+        url = download_url(number, macos, windows)
         asset = dict(name=url.split("/")[-1], browser_download_url=url, state="uploaded",
                      size=150, digest="sha256:" + "a"*64)
         asset.update(extra)
@@ -63,6 +63,19 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(result["url"],"https://github.com/JessYLBYN/Toda/releases/download/v2.2.0/Toda-v2.2.0-macOS.pkg")
         self.release()
         self.assertEqual(Updates(self.manifest, {"TODA_MAC_APP":"1"}).check()["status"], "current")
+
+    def test_windows_msi_and_preview_graduation(self):
+        self.manifest.write_text('{"version":"1.0.2","preview":1}')
+        env = {"TODA_WINDOWS_APP": "1"}
+        releases = [self.listing("1.0.3"), self.listing("1.0.4", True),
+                    self.listing("1.0.2", windows=True)]
+        self.response.read.return_value = json.dumps(releases).encode()
+        result = Updates(self.manifest, env).check()
+        self.assertEqual(result["current"], "1.0.2-preview.1")
+        self.assertEqual(result["url"], "https://github.com/JessYLBYN/Toda/releases/download/v1.0.2/Toda-v1.0.2-Windows-x64.msi")
+        releases[-1]["prerelease"] = True
+        self.response.read.return_value = json.dumps(releases).encode()
+        self.assertEqual(Updates(self.manifest,env).check()["status"],"current")
 
     def test_skip_previews_and_unfinished_assets(self):
         row = self.listing()

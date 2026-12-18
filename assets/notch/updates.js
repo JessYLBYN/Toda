@@ -72,7 +72,7 @@
    if(data.url||data.status==='available'){
     const base='https://github.com/JessYLBYN/Toda/releases/download/v';
     if(typeof data.latest!=='string'||!/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/.test(data.latest)||
-     data.url!==base+data.latest+'/Toda-v'+data.latest+(Array.isArray(window.todaScreen)?'-macOS.pkg':'.zip')||typeof data.notes!=='string'||
+     data.url!==base+data.latest+'/Toda-v'+data.latest+(window.todaWindows?'-Windows-x64.msi':Array.isArray(window.todaScreen)?'-macOS.pkg':'.zip')||typeof data.notes!=='string'||
      !['available','unavailable'].includes(data.status))throw Error();
    }
    info=data;

@@ -3,11 +3,14 @@ import base64
 import hashlib
 import json
 import re
+import os
+import sys
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-DEFAULT_DB = Path.home() / "Library/Application Support/Toda/chat.sqlite3"
+DEFAULT_DB = (Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "Toda/chat.sqlite3"
+              if sys.platform == "win32" else Path.home() / "Library/Application Support/Toda/chat.sqlite3")
 HISTORY = 256
 MAX_FILES = 8
 MAX_BYTES = 10 * 1024 * 1024

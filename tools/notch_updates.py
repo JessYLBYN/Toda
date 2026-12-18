@@ -24,12 +24,12 @@ def version(value):
         return tuple(map(int, value.removeprefix("v").split(".")))
 
 
-def download_url(number, macos=False):
-    suffix = "-macOS.pkg" if macos else ".zip"
+def download_url(number, macos=False, windows=False):
+    suffix = "-macOS.pkg" if macos else "-Windows-x64.msi" if windows else ".zip"
     return f"https://github.com/{REPOSITORY}/releases/download/v{number}/Toda-v{number}{suffix}"
 
 
-def select_release(releases, macos=False):
+def select_release(releases, macos=False, windows=False):
     """Find the highest stable tag with a complete asset for this platform."""
     if not isinstance(releases, list):
         raise ValueError()
@@ -42,7 +42,7 @@ def select_release(releases, macos=False):
                 or not release.get("published_at") or not version(tag) or not tag.startswith("v")):
             continue
         number = tag[1:]
-        url = download_url(number, macos)
+        url = download_url(number, macos, windows)
         assets = release.get("assets")
         if not isinstance(assets, list):
             raise ValueError()
@@ -65,7 +65,7 @@ def select_release(releases, macos=False):
     return best
 
 
-def latest(macos=False):
+def latest(macos=False, windows=False):
     # No user credentials or repository names from the UI. Never follow redirects.
     conn = http.client.HTTPSConnection(HOST, timeout=6)
     try:
@@ -77,7 +77,7 @@ def latest(macos=False):
         raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise ValueError()
-        return select_release(json.loads(raw), macos)
+        return select_release(json.loads(raw), macos, windows)
     finally:
         conn.close()
 
@@ -94,6 +94,8 @@ class Updates:
         # Preserve the old explicit offline switch without accepting arbitrary hosts.
         self.enabled = env.get("TODA_RELEASE_REPOSITORY") != ""
         self.macos = env.get("TODA_MAC_APP") == "1"
+        self.windows = env.get("TODA_WINDOWS_APP") == "1"
+        self.preview = metadata.get("preview", 0)
         self.current = metadata.get("version")
         self.lock = threading.Lock()
         self.checked = None
@@ -112,6 +114,8 @@ class Updates:
         if not installed:
             return dict(status="unavailable")
         info = dict(current=self.current.removeprefix("v"))
+        if self.preview:
+            info["current"] += f"-preview.{self.preview}"
         if not self.enabled:
             return dict(info, status="unconfigured")
         with self.lock:
@@ -120,8 +124,9 @@ class Updates:
                 if time.monotonic() - self.checked < (MANUAL_INTERVAL if manual else interval):
                     return self.result
             try:
-                release = latest(self.macos)
-                if release and version(release["latest"]) > installed:
+                release = latest(self.macos, self.windows)
+                if release and (version(release["latest"]) > installed or
+                                (self.preview and version(release["latest"]) == installed)):
                     self.result = dict(info, status="available", **release)
                 else:
                     self.result = dict(info, status="current")
