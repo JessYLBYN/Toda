@@ -74,6 +74,18 @@ def verify(product, version, *, trusted_local_build=True):
                 info["CFBundleShortVersionString"] == info["CFBundleVersion"] == version, "Invalid app metadata")
         require(json.loads((contents / "Resources/Toda/release.json").read_bytes())["version"] == version,
                 "Stale app resources")
+        if trusted_local_build:
+            reference = HERE.parents[1] / "assets/notch/icons/Toda.icns"
+            require((target / "Resources/Toda.png").is_file(), "Missing installer artwork")
+            helper = contents / "Helpers/Notch Chat.app/Contents"
+            for bundle in (contents, helper):
+                metadata = plistlib.loads((bundle / "Info.plist").read_bytes())
+                icon = bundle / "Resources" / metadata["CFBundleIconFile"]
+                require(icon.read_bytes() == reference.read_bytes(), "Stale icon in " + bundle.parent.name)
+                if info.get("CFBundleIconName"):
+                    require(metadata.get("CFBundleIconName") == "Toda" and
+                            (bundle / "Resources/Assets.car").is_file(), "Missing Toda asset catalog")
+            print("PASS installer, app and notification icons")
         with zipfile.ZipFile(contents / "Resources/Python/lib/python313.zip") as stdlib:
             for name in stdlib.namelist():
                 data = stdlib.read(name)

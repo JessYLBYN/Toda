@@ -4,7 +4,7 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
  const {strings:s}=window.TodaI18n,prefs=window.TodaPreferences;
  const rail=get('chatMembers'),log=get('messages'),panel=get('chatPanel');
  const threads=new Map(),pendingReads=new Map();
- let current=null,sequence=0,initialized=false;
+ let current=null,sequence=0,initialized=false,active=[],connected=new Set();
  const label=t=>s[({running:'runningState',executing:'runningState'})[t.status.toLowerCase()]||t.status.toLowerCase()]||t.status;
  const visible=row=>row===current && !document.hidden && get('preferences').hidden && !get('connections')?.open &&
   !get('dropdown').inert && get('menuContents').classList.contains('ready') &&
@@ -26,14 +26,42 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
    if(target){event.preventDefault();target.focus()}
   };
  }
- function order(){
+ function order(refreshHeader=false){
   const sorted=[...threads.values()].sort((a,b)=>Number(!!b.task)-Number(!!a.task) ||
    b.last-a.last || (b.task?.startedAt||0)-(a.task?.startedAt||0) ||
    parseInt(a.id)-parseInt(b.id));
-  sorted.forEach(({button},i)=>{
+  // Never drop a conversation, an attached agent or a saved draft to fit a
+  // smaller skin. Only empty, unassigned contacts may leave the sidebar.
+  const selected=current?.tag||prefs.panel.thread;
+  const contacts=sorted.filter(row=>!row.task&&(row.last||row.tag===selected||connected.has(row.tag)||
+   row.draft?.text||row.draft?.files.length||row.draft?.reply)).map(row=>parseInt(row.id));
+  const cast=captains.matchCast?.(active,contacts);
+  let first,index=0;
+  for(const row of sorted){
+   const {button,task}=row,n=parseInt(row.id);
+   if(cast&&!cast.has(n)){
+    button.remove();
+    row.src=null;
+    continue;
+   }
+   first??=row;
+   const art=cast?.get(n)??n;
+   const src=[prefs.state.skin,art,task?.id,task?.status,task?.title,task?.finish].join('|');
+   if(row.src!==src){
+    row.src=src;
+    row.art=art;
+    const face=captains.avatar(task,42,row);
+    button.title=face.title=task?row.name+' · '+task.title:row.name;
+    button.classList.toggle('unassigned',!task);
+    button.replaceChildren(face,row.badge);
+    for(const {node,message} of row.items)if(message.choice)decorateChoice(node,row);
+    if(row===current)refreshHeader=true;
+   }
+   const i=index++;
    if(rail.children[i]!==button)rail.insertBefore(button,rail.children[i]||null);
-  });
-  return sorted[0];
+  }
+  if(current&&refreshHeader)header();
+  return first;
  }
  function indicator(el,count,quiet){
   el.hidden=!count&&!quiet;
@@ -82,9 +110,8 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
  }
  function header(){
   const {name,task}=current;
-  const n=parseInt(current.id);
-  log.dataset.choiceSkin=prefs.state.skin==='furfur'&&!prefs.fur.has(n)?'classic':prefs.state.skin;
-  const palette=prefs.colors(n);
+  log.dataset.choiceSkin=prefs.state.skin;
+  const palette=prefs.colors(current.art);
   ['start','middle','end'].forEach((key,i)=>log.style.setProperty('--choice-'+key,palette[i]));
   get('chatName').textContent=name;
   get('threadTask').textContent=task?.title||s.empty;
@@ -103,26 +130,16 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
   current?.button.setAttribute('aria-pressed','false');
   current=row;row.button.setAttribute('aria-pressed',String(!panel.hidden));
   header();
-  log.replaceChildren(...row.items.map(entry=>entry.node));
+  log.replaceChildren(...row.items.map(entry=>entry.node).filter(node=>!node.hidden));
   log.scrollTop=log.scrollHeight;
   read();
  }
  function assign(tasks){
   const byCaptain=new Map();
   for(const task of tasks)byCaptain.set('Captain-'+parseInt(task.captainId),task);
-  for(const row of threads.values()){
-   const task=byCaptain.get(row.tag);
-   const src=[prefs.state.skin,task?.id,task?.status,task?.title,task?.finish].join('|');
-   row.task=task;
-   if(row.src===src)continue;
-   row.src=src;
-   const face=captains.avatar(task,42,row);
-   row.button.title=face.title=task?row.name+' · '+task.title:row.name;
-   row.button.classList.toggle('unassigned',!task);
-   row.button.replaceChildren(face,row.badge);
-  }
-  if(current)header();
-  order();badges();
+  active=[...byCaptain.values()].map(task=>parseInt(task.captainId));
+  for(const row of threads.values())row.task=byCaptain.get(row.tag);
+  order(true);badges();
  }
  function ingest(message){
   const own=message.author==='You';
@@ -135,14 +152,18 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
   if(m.choice)decorateChoice(node,row);
   row.items.push({message:m,node});
   row.last=m.id;
-  if(row===current){
+  if(row===current&&!node.hidden){
    log.append(node);
    if(visible(row))log.scrollTop=log.scrollHeight;
   }
   return {row,message:m};
  }
- function update(messages=[],{oldest,readThrough={},history=false,notify,pendingChoices,choices={}}={}){
+ function update(messages=[],{oldest,readThrough={},history=false,notify,pendingChoices,choices={},agentSession,localSenders,agentRoutes}={}){
+  if(agentSession!==undefined||localSenders!==undefined||agentRoutes!==undefined)
+   connected=new Set([agentSession?.captain,...(localSenders||[]),...Object.keys(agentRoutes||{})]);
   for(const row of threads.values()){
+   if(agentRoutes!==undefined||agentSession!==undefined)
+    row.activityScope=agentSession?.captain===row.tag?agentSession.binding:agentRoutes?.[row.tag]?.scope;
    if(oldest&&row.items[0]?.message.id<oldest){
     row.items=row.items.filter(entry=>entry.message.id>=oldest);
     row.last=row.items.at(-1)?.message.id||0;
@@ -167,6 +188,7 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
   }
   const first=order();
   if(!initialized){select(threads.get(prefs.panel.thread)||first);initialized=true}
+  if(current)progress.render(current);
   badges();read();
  }
  function show(){
@@ -198,10 +220,6 @@ window.TodaThreads = function ({captains,chat,open,render,visit}) {
  language();
  window.addEventListener('toda:preference',({detail})=>{
   if(detail==='language')language();
-  if(detail==='skin'){
-   for(const row of threads.values())for(const {node,message} of row.items)
-    if(message.choice)decorateChoice(node,row);
-  }
   badges();
  });
  return {assign,update,stateName:label,get current(){return current}};

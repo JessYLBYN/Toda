@@ -100,12 +100,65 @@ window.TodaTaskProgress = function ({captains,prefs}) {
   item.setAttribute('aria-label',label);
   item.querySelector('.stage-name').textContent=label;
  }
+ // A real plan owns ordering and future steps. Observed actions have no predicted steps.
+ const codes='read search edit run tool delegate plan test fix passed fixed update issue wait reply finish build'.split(' ');
+ const labels={
+  en:'Review|Search|Edit|Run|Tool call|Delegate|Plan|Test|Debug|Passed|Fixed|Updated|Issue|Waiting|Replied|Finished|Build',
+  'zh-Hans':'检查|搜索|修改|执行|调用工具|分派任务|制定计划|验证|排查|检查通过|已修复|已更新|遇到问题|等待确认|已回复|本轮结束|构建',
+  'zh-Hant':'檢查|搜尋|修改|執行|呼叫工具|分派任務|規劃|驗證|排查|檢查通過|已修復|已更新|遇到問題|等待確認|已回覆|本輪結束|建置',
+  ja:'確認|検索|編集|実行|ツール|分担|計画|検証|調査|合格|修正済み|更新済み|問題|確認待ち|返信済み|終了|ビルド',
+  ko:'검토|검색|수정|실행|도구|위임|계획|검증|디버깅|통과|수정됨|갱신됨|문제|확인 대기|응답함|종료|빌드',
+  fr:'Examen|Recherche|Modification|Exécution|Outil|Délégation|Plan|Test|Diagnostic|Validé|Corrigé|Mis à jour|Incident|En attente|Répondu|Terminé|Compilation',
+  de:'Prüfen|Suche|Bearbeiten|Ausführen|Werkzeug|Delegieren|Planung|Test|Fehlersuche|Bestanden|Behoben|Aktualisiert|Problem|Warten|Antwort|Beendet|Build',
+  es:'Revisión|Búsqueda|Edición|Ejecución|Herramienta|Delegación|Plan|Prueba|Depuración|Validado|Corregido|Actualizado|Problema|En espera|Respuesta|Finalizado|Compilación',
+  'pt-BR':'Revisão|Busca|Edição|Execução|Ferramenta|Delegação|Plano|Teste|Depuração|Aprovado|Corrigido|Atualizado|Problema|Aguardando|Resposta|Concluído|Compilação',
+  it:'Verifica|Ricerca|Modifica|Esecuzione|Strumento|Delega|Piano|Test|Debug|Superato|Corretto|Aggiornato|Problema|In attesa|Risposta|Terminato|Build',
+  nl:'Controle|Zoeken|Bewerken|Uitvoeren|Hulpmiddel|Delegeren|Plan|Test|Foutopsporing|Geslaagd|Hersteld|Bijgewerkt|Probleem|Wachten|Antwoord|Afgerond|Bouwen',
+  ru:'Проверка|Поиск|Правка|Запуск|Инструмент|Передача|План|Тест|Отладка|Проверено|Исправлено|Обновлено|Ошибка|Ожидание|Ответ|Завершено|Сборка',
+  uk:'Перевірка|Пошук|Зміна|Запуск|Інструмент|Передача|План|Тест|Зневадження|Успішно|Виправлено|Оновлено|Помилка|Очікування|Відповідь|Завершено|Збірка',
+  pl:'Przegląd|Szukanie|Edycja|Uruchamianie|Narzędzie|Delegacja|Plan|Test|Diagnostyka|Zaliczono|Naprawiono|Zaktualizowano|Problem|Oczekiwanie|Odpowiedź|Koniec|Kompilacja',
+  tr:'İnceleme|Arama|Düzenleme|Çalıştırma|Araç|Devretme|Plan|Test|Hata ayıklama|Başarılı|Düzeltildi|Güncellendi|Sorun|Bekliyor|Yanıtlandı|Bitti|Derleme',
+  ar:'مراجعة|بحث|تعديل|تشغيل|أداة|تفويض|خطة|اختبار|تشخيص|نجح|تم الإصلاح|تم التحديث|مشكلة|انتظار|تم الرد|انتهى|بناء',
+  he:'בדיקה|חיפוש|עריכה|הרצה|כלי|האצלה|תכנון|מבחן|ניפוי שגיאות|עבר|תוקן|עודכן|בעיה|המתנה|תשובה|הסתיים|בנייה',
+  fa:'بررسی|جستجو|ویرایش|اجرا|ابزار|واگذاری|برنامه|آزمون|عیب‌یابی|موفق|اصلاح شد|به‌روز شد|مشکل|انتظار|پاسخ|پایان|ساخت',
+  hi:'समीक्षा|खोज|संपादन|चलाना|टूल|सौंपना|योजना|परीक्षण|जाँच|सफल|ठीक किया|अपडेट हुआ|समस्या|प्रतीक्षा|जवाब|समाप्त|बिल्ड',
+  bn:'পর্যালোচনা|অনুসন্ধান|সম্পাদনা|চালানো|টুল|অর্পণ|পরিকল্পনা|পরীক্ষা|ত্রুটি খোঁজা|সফল|সংশোধিত|আপডেট|সমস্যা|অপেক্ষা|উত্তর|শেষ|বিল্ড',
+  id:'Tinjau|Cari|Edit|Jalankan|Alat|Delegasi|Rencana|Uji|Diagnosis|Lulus|Diperbaiki|Diperbarui|Masalah|Menunggu|Balasan|Selesai|Build',
+  vi:'Xem xét|Tìm kiếm|Sửa|Chạy|Công cụ|Giao việc|Kế hoạch|Kiểm thử|Gỡ lỗi|Đạt|Đã sửa|Đã cập nhật|Sự cố|Đang chờ|Đã trả lời|Kết thúc|Biên dịch',
+  th:'ตรวจสอบ|ค้นหา|แก้ไข|เรียกใช้|เครื่องมือ|มอบหมาย|แผน|ทดสอบ|แก้จุดบกพร่อง|ผ่าน|แก้ไขแล้ว|อัปเดตแล้ว|ปัญหา|รอ|ตอบแล้ว|เสร็จสิ้น|บิลด์',
+  ms:'Semak|Cari|Edit|Jalankan|Alat|Wakilkan|Pelan|Uji|Nyahpepijat|Lulus|Dibaiki|Dikemas kini|Masalah|Menunggu|Dibalas|Tamat|Bina',
+  fil:'Suriin|Hanapin|I-edit|Patakbuhin|Tool|Italaga|Plano|Subukan|Pag-debug|Pumasa|Naayos|Na-update|Problema|Naghihintay|Sagot|Tapos|Build',
+  sv:'Granska|Sök|Redigera|Kör|Verktyg|Delegera|Plan|Test|Felsök|Godkänt|Åtgärdat|Uppdaterat|Problem|Väntar|Svar|Klart|Bygg',
+  da:'Gennemgå|Søg|Rediger|Kør|Værktøj|Uddelegér|Plan|Test|Fejlsøg|Bestået|Rettet|Opdateret|Problem|Venter|Svar|Afsluttet|Byg',
+  nb:'Gransk|Søk|Rediger|Kjør|Verktøy|Deleger|Plan|Test|Feilsøk|Bestått|Rettet|Oppdatert|Problem|Venter|Svar|Fullført|Bygg',
+  fi:'Tarkistus|Haku|Muokkaus|Suoritus|Työkalu|Delegointi|Suunnitelma|Testi|Vianetsintä|Hyväksytty|Korjattu|Päivitetty|Ongelma|Odottaa|Vastaus|Valmis|Koonti',
+  cs:'Kontrola|Hledání|Úprava|Spuštění|Nástroj|Předání|Plán|Test|Ladění|Úspěch|Opraveno|Aktualizováno|Problém|Čekání|Odpověď|Hotovo|Sestavení',
+  el:'Έλεγχος|Αναζήτηση|Αλλαγή|Εκτέλεση|Εργαλείο|Ανάθεση|Σχέδιο|Δοκιμή|Διάγνωση|Επιτυχία|Διορθώθηκε|Ενημερώθηκε|Πρόβλημα|Αναμονή|Απάντηση|Τέλος|Δόμηση',
+  ro:'Verificare|Căutare|Editare|Rulare|Instrument|Delegare|Plan|Test|Depanare|Reușit|Remediat|Actualizat|Problemă|Așteptare|Răspuns|Încheiat|Compilare',
+  hu:'Áttekintés|Keresés|Módosítás|Futtatás|Eszköz|Kiosztás|Terv|Teszt|Hibakeresés|Sikeres|Javítva|Frissítve|Hiba|Várakozás|Válasz|Kész|Fordítás'
+ };
+ function observed(person){
+  const words=(labels[window.TodaI18n.locale]||labels.en).split('|');
+  const events=person.items.map(({message})=>message.activity).filter(Boolean);
+  const scope=person.activityScope||person.task?.id||events.at(-1)?.scope;
+  if(!scope)return;
+  const stages=[];
+  for(const event of events){
+   if(event.scope!==scope)continue;
+   const label=words[codes.indexOf(event.action)];
+   if(!label||stages.at(-1)?.label===label)continue;
+   if(event.action==='reply'&&stages.length)continue;
+   stages.push({label,detail:event.detail||label});
+  }
+  if(!stages.length)return;
+  return {id:scope,progress:{stages:stages.slice(-16),step:Math.min(16,stages.length)}};
+ }
  function render(person){
-  const {task}=person;
+  const task=person.task?.progress?.stages?.length?person.task:observed(person);
   const {stages,step}=task?.progress||{};
   const valid=Array.isArray(stages)&&Number.isInteger(step)&&step>=1&&step<=stages.length&&
    stages.every(s=>typeof s?.label==='string'&&s.label.trim());
-  const layout=valid?JSON.stringify([prefs.state.skin,person.id,task.id,task.startedAt,step,stages.length]):null;
+  const layout=valid?JSON.stringify([prefs.state.skin,person.id,person.art,task.id,task.startedAt,step,stages.length]):null;
   const key=valid?JSON.stringify([layout,stages]):null;
   if(planKey===key)return;
   planKey=key;
@@ -123,7 +176,7 @@ window.TodaTaskProgress = function ({captains,prefs}) {
   rail.hidden=compact.hidden=!valid;
   list.replaceChildren();
   if(!valid)return;
-  const [start,middleColor,end]=prefs.colors(parseInt(person.id));
+  const [start,middleColor,end]=prefs.colors(person.art);
   for(const [name,value] of Object.entries({start,middle:middleColor,end}))
    rail.style.setProperty('--stage-'+name,value);
   // Keep visual, keyboard and screen reader order aligned with the task plan.

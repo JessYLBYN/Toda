@@ -26,9 +26,12 @@ async function check(){
    assert.equal(rail.x+rail.width,notch.x);assert.equal(meter.x,notch.x+notch.width+8);
    for(const i of [0,2,4]){
     const b=slots.nth(i),canvas=b.locator('canvas');
-    assert.equal((await canvas.boundingBox()).width,22);
+    const head=await canvas.boundingBox();
+    assert.equal(head.width,Math.min(rail.height-2,(await b.boundingBox()).width));
+    assert.equal(head.height,head.width);
+    assert(head.y>=rail.y+1 && head.y+head.height<=rail.y+rail.height-1);
     await enter(b);await page.waitForTimeout(395);
-    assert(Math.abs((await canvas.boundingBox()).width-66)<.1,'3x hover');
+    assert(Math.abs((await canvas.boundingBox()).width-head.width*3)<.1,'3x hover');
     assert((await canvas.boundingBox()).y>=32);
     await inside('#captainPeek');await inside('#captainRail button[data-peek] canvas');
     assert.equal(await $('#captainRail [data-peek]').count(),1);
@@ -51,7 +54,19 @@ async function check(){
       return !r.width||getComputedStyle(item).visibility==='hidden'||r.right<=panel.left||r.left>=panel.right;
      });
    }),'full-width top edge with no clipped menu items');
-   assert.equal(await $('#runningTasks canvas').count(),4);
+   assert.equal(await $('#runningTasks .running-task:not([data-history]) canvas').count(),4);
+   assert.equal(await $('#runningTasks [data-history] canvas').count(),1);
+   const toggle=$('#completedToggle'),completed=$('#completedTasks');
+   assert.equal(await $('#completedLabel').textContent(),'已完成');
+   assert.equal(await $('#completedCount').textContent(),'1');
+   assert(await completed.isHidden());
+   assert.equal(await completed.locator('.task-heading span').count(),0);
+   await toggle.scrollIntoViewIfNeeded();
+   if(touch)await toggle.tap();else await toggle.click();
+   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   assert(await completed.isVisible());
+   if(touch)await toggle.tap();else await toggle.click();
+   assert(await completed.isHidden());
    assert.equal(await $('#chatMembers canvas').count(),13);
    assert.equal(await $('#chatMembers .unassigned canvas').count(),9);
    assert.equal(await $('#chatMembers [data-thread="Captain-1"] .unread-count').textContent(),'2');
@@ -137,7 +152,8 @@ async function check(){
         const themes=new Set();
         for(const skin of ['classic','christmas','furfur']){
          await $('#openSettings').click();
-         await $('[name=skin][value='+skin+']').check();
+         if(skin==='christmas')await $('#christmasHat').check();
+         else await $('[name=skin][value='+skin+']').check();
          await $('[data-thread="Captain-1"]').click();
          assert.equal(await $('#messages').getAttribute('data-choice-skin'),skin);
          assert.equal(await cards.locator('.choice-face').count(),1);

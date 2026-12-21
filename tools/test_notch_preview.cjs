@@ -30,13 +30,19 @@ const {pathToFileURL} = require('node:url');
    await page.goto(pathToFileURL(path.resolve(__dirname,'../notch-preview.html')).href+'?cutout='+(width>1000?1:0));
    check('collapsed strip only', !(await shows('#dropdown')) && !(await shows('#usageBubble')) && await shows('#meter'));
    await $('#meter').hover();
-   await page.waitForFunction(()=>Number(document.querySelector('#usageBubble').style.opacity)===1);
+   await $('#usageBubble').waitFor();
+   check('fixed token tooltip from first hover',await $('#usageBubble').evaluate(b=>{
+    const style=getComputedStyle(b);
+    return style.opacity==='1'&&style.transform==='none'&&!frame;
+   }));
    check('bubble only; same count', !(await shows('#dropdown')) && (await $('#meter').getAttribute('aria-label')).endsWith(await $('#outputCount').innerText()));
    const gaps=await $('#meter .digit-gap').allTextContents();
    check('blank digit separators', gaps.length===2 && gaps.every(t=>!t.trim()));
    check('leading and grouping spaces match',await $('#meter').evaluate(m=>{
     const r=[...m.querySelectorAll('.digit')].map(d=>d.getBoundingClientRect());
-    return Math.abs(r[0].left-m.getBoundingClientRect().left-(r[2].left-r[1].right))<.2;
+    // On flat screens the live menu trigger occupies the leading space.
+    const start=m.closest('[data-joined]')?m.closest('.island'):m;
+    return Math.abs(r[0].left-start.getBoundingClientRect().left-(r[2].left-r[1].right))<.2;
    }));
    check('plus is 3px smaller', await page.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#meter .digit')).fontSize)-parseFloat(getComputedStyle(document.querySelector('#meter .meter-plus')).fontSize)===3));
    check('flips only changed digits',await page.evaluate(()=>{
@@ -62,14 +68,14 @@ const {pathToFileURL} = require('node:url');
     return Math.abs(black.left-body.left)<1 && Math.abs(black.right-body.right)<1 &&
      Math.abs(black.top-document.querySelector('#notch').getBoundingClientRect().top)<1 &&
      [1,panel.clientWidth-1].every(x=>shape.isPointInFill(new DOMPoint(x,y))) &&
-     getComputedStyle(document.querySelector('#pet'),'::before').visibility==='hidden';
+     getComputedStyle(document.querySelector('#pet'),'::before').content==='none';
    });
    check('top captain visible before opening',await shows('#captainRail img'));
    await $('#pet').hover();
    await page.mouse.move(5,height-5);
    await page.waitForTimeout(180);
    check('passing across the top launcher does not flash the panel',!(await shows('#dropdown')));
-   await $('#pet').hover();
+   if(width>1000)await $('#pet').hover();else await $('#pet').click();
    await $('.contents.ready').waitFor();
    check('top bar spans both panel edges up to the screen top',await aligned());
    check('only top contents hide',!(await shows('#meter')) && !(await shows('#captainRail img')) &&
@@ -147,12 +153,12 @@ const {pathToFileURL} = require('node:url');
    await $('#dropdown').waitFor({state:'hidden'});
    check('restores updated tasks and token count',await shows('#meter') && await shows('.captain-more') &&
     await $('.captain-more').textContent()==='+11' && await $('#meter .digit').count()===10);
-   await $('#pet').hover();
+   if(width>1000)await $('#pet').hover();else await $('#pet').click();
    await $('.contents.ready').waitFor();
    await page.mouse.move(5,height-5);
    await $('#dropdown').waitFor({state:'hidden'});
    check('pointer leave restores both halves of the bar',await shows('#meter') && await shows('.captain-more'));
-   await $('#pet').hover();
+   if(width>1000)await $('#pet').hover();else await $('#pet').click();
    await $('.contents.ready').waitFor();
    // Interrupt the close with a usage tooltip that disappears before the next frame.
    await page.evaluate(()=>{

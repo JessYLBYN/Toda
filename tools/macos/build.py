@@ -59,11 +59,13 @@ def build(work, app, identity, check=False):
                 CFBundleShortVersionString=VERSION_NO, LSUIElement=True, LSMinimumSystemVersion='13.0',
                 NSPrincipalClass='NSApplication', CFBundleIconFile='Toda.icns', NSHighResolutionCapable=True,
                 CFBundleDevelopmentRegion='zh-Hans', NSAppTransportSecurity={'NSAllowsLocalNetworking':True})
-    (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
+    icon = write_icon(resources / 'Toda.icns')
+    (contents / 'Info.plist').write_bytes(plistlib.dumps({**info, **icon}))
     # Use the same runtime allowlist as the portable build, never a pre-existing release ZIP.
     files = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
     for name in sorted(filter(runtime, files)):
-        if name in ('tools/build_notch_notify.py', 'tools/notch_notify/main.swift', 'assets/notch/desktop-preview.jpg'):
+        if name in ('tools/build_notch_notify.py', 'tools/notch_notify/main.swift',
+                    'assets/notch/desktop-preview.jpg', 'assets/notch/icons/Toda.icns'):
             continue
         source = ROOT / name
         if source.is_symlink() or ROOT not in source.resolve().parents:
@@ -77,17 +79,18 @@ def build(work, app, identity, check=False):
     notify = helpers / 'Notch Chat.app/Contents'
     (notify / 'MacOS').mkdir(parents=True)
     (notify / 'Resources').mkdir()
-    write_icon(notify / 'Resources/Chat.icns')
-    shutil.copyfile(notify / 'Resources/Chat.icns', resources / 'Toda.icns')
+    shutil.copyfile(resources / 'Toda.icns', notify / 'Resources/Chat.icns')
+    if icon:
+        shutil.copyfile(resources / 'Assets.car', notify / 'Resources/Assets.car')
     (notify / 'Info.plist').write_bytes(plistlib.dumps(dict(
         CFBundleIdentifier='local.notch-preview.chat', CFBundleName='Notch Chat',
         CFBundleDisplayName='Notch Chat', CFBundleExecutable='NotchChat',
         CFBundleIconFile='Chat.icns', CFBundlePackageType='APPL', CFBundleVersion='1',
-        LSUIElement=True, NSHighResolutionCapable=True)))
+        LSUIElement=True, NSHighResolutionCapable=True, **icon)))
     compile_swift(work, [SRC.parent / 'notch_notify/main.swift'], notify / 'MacOS/NotchChat')
     sign(notify.parent)
     bundle_python(contents, sign)
-    compile_swift(work, [SRC / 'main.swift'] + ([SRC / 'Verify.swift'] if check else []), mac / 'Toda', check)
+    compile_swift(work, [SRC / 'main.swift', SRC / 'MenuActivity.swift', SRC / 'SummaryKey.swift'] + ([SRC / 'Verify.swift'] if check else []), mac / 'Toda', check)
     sign(app)
     run('codesign', '--verify', '--deep', '--strict', app)
     print(app, flush=True)
@@ -117,7 +120,12 @@ def package(work, app, identity, profile, preview=False):
     if output.exists() and (identity or preview):
         raise SystemExit('A release package already exists. It was not replaced.')
     opts = ['--sign', identity, '--timestamp'] if identity else []
-    run('productbuild', '--distribution', SRC / 'Distribution.xml', '--package-path', work, *opts, product)
+    artwork = work / 'artwork'
+    artwork.mkdir()
+    run('sips', '-Z', '96', ROOT / 'assets/notch/icons/Toda.icon/Assets/Toda.png', '--out', artwork / 'Toda.png',
+        stdout=subprocess.DEVNULL)
+    run('productbuild', '--distribution', SRC / 'Distribution.xml', '--resources', artwork,
+        '--package-path', work, *opts, product)
     from verify_pkg import verify
     verify(product, VERSION_NO)
     if identity:
@@ -128,6 +136,9 @@ def package(work, app, identity, profile, preview=False):
     if product.stat().st_size > MAX_SIZE:
         raise SystemExit('Package exceeds 512 MiB.')
     product.replace(output)
+    # The Finder badge is local metadata. Installer reads the bundled artwork.
+    if not identity and not preview:
+        run('swift', SRC / 'PackageIcon.swift', app / 'Contents/Resources/Toda.icns', output)
     with output.open('rb') as f:
         print(output, output.stat().st_size, hashlib.file_digest(f, 'sha256').hexdigest())
 
@@ -169,6 +180,18 @@ def main():
             print(result.stdout)
             if 'PASS native surface' not in result.stdout:
                 raise SystemExit('macOS panel checks failed')
+            # An older build's saved opt-out is a completed setup, too.
+            profile = Path(home) / 'returning'
+            profile.mkdir()
+            (profile / 'connections.json').write_text(json.dumps(dict(
+                version='older-build', revision='a'*32, language='zh',
+                usage=[], progress=[], since={}, codexTasks=False)))
+            result = run(app / 'Contents/MacOS/Toda', '--verify-returning',
+                         env=dict(env, TODA_USAGE_DIR=str(profile)), cwd=home,
+                         timeout=15, stdout=subprocess.PIPE, text=True)
+            print(result.stdout)
+            if 'PASS returning user' not in result.stdout:
+                raise SystemExit('macOS returning user check failed')
 
 
 if __name__ == '__main__':

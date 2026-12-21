@@ -21,8 +21,16 @@ def runtime_config(source, prefix):
     # uv rewrites sysconfig's build-time variables to the local cache path.
     # Keep runtime values relocatable and omit compilation-only scratch paths.
     values = ast.literal_eval(ast.parse(source.read_text()).body[0].value)
-    clean = {key: value.replace(str(prefix), "@TODA_PREFIX@") if isinstance(value, str) else value
-             for key, value in values.items() if "/private/var/folders/" not in str(value)}
+    # A worktree may share uv's cache through a symlink. sysconfig can hold
+    # either spelling of the installation directory, sometimes in one flag.
+    prefixes = sorted({str(prefix), str(prefix.resolve())}, key=len, reverse=True)
+    clean = {}
+    for key, value in values.items():
+        if isinstance(value, str):
+            for path in prefixes:
+                value = value.replace(path, "@TODA_PREFIX@")
+        if "/private/var/folders/" not in str(value):
+            clean[key] = value
     return ("import sys\n_vars = " + repr(clean) + "\n"
             "build_time_vars = {k: v.replace('@TODA_PREFIX@', sys.prefix) if isinstance(v, str) else v "
             "for k, v in _vars.items()}\n")

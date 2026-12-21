@@ -7,15 +7,18 @@ const middle=async loc=>{
  return {x:r.x+r.width/2,y:r.y+r.height/2};
 };
 async function hoverEdge(page){
- const at=await middle(page.locator('#captainRail button').first());
- await page.mouse.move(at.x,at.y);
+ await page.locator('#pet').hover();
  await page.locator('.contents.ready').waitFor();
 }
 async function checkAutoApply(browser){
  const page=await browser.newPage({locale:'zh-CN',viewport:{width:1512,height:982},reducedMotion:'reduce'});
  page.setDefaultTimeout(4500);
  const $=s=>page.locator(s);
- const pick=side=>$('#orderDesktop button[data-edge='+side+']').click();
+ // The chosen edge is covered by the draggable preview, including its centre.
+ const pick=async side=>{
+  const target=$('#orderDesktop button[data-edge='+side+']');
+  await (await target.getAttribute('aria-pressed')==='true'?$('#orderDock'):target).click();
+ };
  const state=()=>page.evaluate(()=>[TodaPreferences.state.position,
   document.getElementById('notch').dataset.dock||'top',
   JSON.parse(localStorage.getItem('toda.ui.v1'))?.position||'top']);
@@ -56,10 +59,19 @@ async function checkSkinSync(browser){
   await preview.locator('#orderCrew').waitFor();
   const checkPaint=async skin=>{
    await preview.waitForFunction(skin=>{
-    if(document.querySelector('[name=skin]:checked').value!==skin||TodaPreferences.state.skin!==skin)return false;
+    const card=skin==='christmas'?'classic':skin;
+    if(document.querySelector('[name=skin]:checked').value!==card||TodaPreferences.state.skin!==skin)return false;
+    if(card==='classic'&&document.getElementById('christmasHat').checked!==(skin==='christmas'))return false;
     const rail=[...document.querySelectorAll('#captainRail canvas')];
     const crew=[...document.querySelectorAll('#orderCrew canvas')];
-    const pixels=c=>c.getContext('2d').getImageData(0,0,44,44).data;
+    // The preview and live strip can have different backing resolutions.
+    const pixels=c=>{
+     const sample=document.createElement('canvas');
+     sample.width=sample.height=44;
+     const ctx=sample.getContext('2d');
+     ctx.drawImage(c,0,0,44,44);
+     return ctx.getImageData(0,0,44,44).data;
+    };
     return crew.length===5&&crew.every((c,i)=>{
      if(c.pending||rail[i].pending||rail[i].parentElement.dataset.skin!==skin)return false;
      const a=pixels(c),b=pixels(rail[i]);
@@ -73,7 +85,7 @@ async function checkSkinSync(browser){
    const select=skin=>document.querySelector('[name=skin][value='+skin+']').click();
    select('classic');
    const frames=[...document.querySelectorAll('#captainRail canvas')];
-   select('christmas');select('furfur');
+   document.getElementById('christmasHat').click();select('furfur');
    return frames;
   });
   await preview.waitForFunction(frames=>frames.every(c=>!c.pending),oldFrames);
@@ -82,7 +94,11 @@ async function checkSkinSync(browser){
   await preview.locator('#orderDesktop button[data-edge=right]').click();
   const prints=new Set();
   for(const skin of ['classic','christmas','furfur']){
-   await settings.locator('[name=skin][value='+skin+']').check();
+   if(skin==='christmas')await settings.locator('#christmasHat').check();
+   else{
+    await settings.locator('[name=skin][value='+skin+']').check();
+    if(skin==='classic')await settings.locator('#christmasHat').uncheck();
+   }
    await checkPaint(skin);
    prints.add(await preview.locator('#orderCrew canvas').first().evaluate(c=>c.toDataURL()));
   }
@@ -141,11 +157,11 @@ async function checkOverflow(browser,width,cutout){
    const vertical=['left','right'].includes(side);
    const last=Math.max(...heads.map(b=>vertical?b.bottom:b.right));
    const strip=rect('#captainRail'),top=side==='top';
-   const visible=top?[...heads,badge,meter]:[...heads,badge];
+   const visible=!vertical?[...heads,badge,meter]:[...heads,badge];
    const tasks=[...document.querySelectorAll('#captainRail canvas')].map(c=>c.getBoundingClientRect());
    return outer.left>=Math.max(...tasks.map(b=>b.right))&&
     strip.left>=0&&strip.right<=innerWidth+1&&Math.abs(badge.width-badge.height)<.1&&
-    (top?meter.width>0&&badge.right<=meter.left&&rect('#meter').right<=innerWidth+1:
+    (!vertical?meter.width>0&&badge.right<=meter.left&&rect('#meter').right<=innerWidth+1:
      !meter.width&&!rect('#orderIsland').width&&rect('#meterRegion').width>0&&strip.top===0)&&
     (vertical?badge.top:badge.left)>=last&&
     visible.every(b=>b.left>=board.left-.5&&b.right<=board.right+.5&&
@@ -157,7 +173,7 @@ async function checkOverflow(browser,width,cutout){
  assert.equal(await page.evaluate(()=>TodaPreferences.state.position),'bottom');
  assert.equal(await $('#notch').getAttribute('data-dock'),'bottom');
  const overflow=await middle(more);
- await page.mouse.move(overflow.x,overflow.y);
+ await page.mouse.click(overflow.x,overflow.y);
  await $('.contents.ready').waitFor();
  assert(await $('#listPanel').isVisible());
  assert.equal(await $('.running-task').count(),8);
@@ -220,39 +236,47 @@ async function check(browser,file,width,height,touch=false){
    // Changing the edge or task count must never stretch the artwork to fit a target.
    const vertical=side==='left'||side==='right';
    const length=vertical?r.height:r.width,thickness=vertical?r.width:r.height;
-   if(length>base.width*1.13||thickness>=base.height)return false;
+   if(!vertical&&(length>base.width*1.13||thickness>=base.height))return false;
    const bar=el.querySelector('.order-bar').getBoundingClientRect();
    const unit=Math.min(bar.height/32,.0033*Math.min(area.width,area.height));
-   if(side==='top'?(!close(thickness,bar.height)||!close(r.bottom,bar.bottom)):!close(thickness,24*unit))return false;
-   const head=(side==='top'?22:32)*unit;
+   const sideUnit=Math.min(unit,(area.height-2*base.height)/352);
+   if(!close(thickness,vertical?40*sideUnit:bar.height))return false;
+   if(side==='top'&&!close(r.bottom,bar.bottom))return false;
+   const head=vertical?64*sideUnit:side==='bottom'||el.closest('[data-joined]')?30*unit:
+    Math.min(30*unit,(r.right-area.left-19*unit)/5);
    if(!close(icons[0].width,head))return false;
    const meter=el.querySelector('#orderMeter'),m=meter.getBoundingClientRect();
    const island=el.querySelector('#orderIsland').getBoundingClientRect();
    const actual=document.querySelector('#meter');
    const digits=node=>[...node.querySelectorAll('.digit')].map(d=>d.firstChild.dataset.value+d.className).join();
-   if(side==='top'){
+   if(!vertical){
     if(!m.width||digits(meter)!==digits(actual)||meter.scrollWidth>meter.clientWidth+1)return false;
     if(!close(island.left,r.right)||m.right>area.right+1)return false;
-    if(!el.closest('[data-joined]')){
+    if(!icons.every(icon=>icon.top>=r.top-.1&&icon.bottom<=r.bottom+.1))return false;
+    if(side==='bottom'){
+     const dock=el.querySelector('#orderDock');
+     if(getComputedStyle(dock).backgroundColor==='rgba(0, 0, 0, 0)'||!close(m.left,r.right))return false;
+     if(!close(dock.getBoundingClientRect().width,r.width+island.width))return false;
+    }else if(!el.closest('[data-joined]')){
      if(m.left-r.right<10||!close((r.right+m.left)/2,area.left+area.width/2))return false;
     }else if(Math.abs(m.left-r.right)>2||!close((r.left+m.right)/2,area.left+area.width/2))return false;
    }else{
     const dock=el.querySelector('#orderDock').getBoundingClientRect();
-    if(m.width||island.width||!close(dock.width,r.width)||!close(dock.height,r.height))return false;
+    if(!close(dock.width,r.width+island.width)||!close(dock.height,r.height))return false;
+    if(m.width||island.width)return false;
     const style=getComputedStyle(el.querySelector('#orderDock'));
     if(style.backgroundColor!=='rgba(0, 0, 0, 0)'||style.overflow!=='hidden')return false;
     if(!icons.every((i,index)=>{
-     const portion=(side==='right'?r.right-i.left:side==='left'?i.right-r.left:r.bottom-i.top)/i.width;
+     const portion=(side==='right'?r.right-i.left:i.right-r.left)/i.width;
      const m=new DOMMatrix(getComputedStyle(artwork[index]).transform);
-     const expected=vertical ? .5 : .62;
      const direction=artwork[index].parentElement.dataset.faceSide===side?-1:1;
-     return m.a===direction&&m.d===1&&m.b===0&&m.c===0&&Math.abs(portion-expected)<.01;
+     return m.a===direction&&m.d===1&&m.b===0&&m.c===0&&Math.abs(portion-.5)<.01;
     }))return false;
    }
    if(r.left<area.left-1||r.right>area.right+1||r.bottom>area.bottom+1)return false;
    if(vertical&&(r.top<bar.bottom-1||r.bottom>area.bottom-base.height+1))return false;
    const bottom=el.querySelector('button[data-edge=bottom]').getBoundingClientRect();
-   if(!close(bottom.left-area.left,22*unit)||(side==='bottom'&&!close(r.left,bottom.left)))return false;
+   if(!close(bottom.left-area.left,32*unit)||(side==='bottom'&&!close(r.left,bottom.left)))return false;
    return icons.every((b,i)=>b.width>0&&close(b.width,b.height)&&close(b.width,icons[0].width)&&
     (!i||(vertical?b.top>icons[i-1].top:b.left<icons[i-1].left)));
   },side),side+' layout and crop');
@@ -306,7 +330,9 @@ async function check(browser,file,width,height,touch=false){
  await page.reload();if(source)await hoverEdge(page);
  await board.waitFor();await $('.contents.ready').waitFor();await checkSide('right');
  for(const skin of ['classic','christmas','furfur']){
-  await $('#skinTab').click();await $('input[value='+skin+']').check();
+  await $('#skinTab').click();
+  if(skin==='christmas')await $('#christmasHat').check();
+  else await $('input[value='+skin+']').check();
   await $('#orderTab').click();await checkSide('right');
   await edge('left').click();await checkSide('left');
   await edge('right').click();await checkSide('right');

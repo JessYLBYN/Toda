@@ -16,7 +16,8 @@ VERSION = re.compile(r"(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}")
 
 RUNTIME = re.compile(
     r"release\.json|notch-preview\.html|"
-    r"tools/(?:notch_[a-z_]+\.py|build_notch_notify\.py|codex_socket\.cjs|notch_notify/main\.swift)|"
+    r"tools/(?:notch_[a-z_]+\.py|build_notch_notify\.py|notch_notify/main\.swift)|"
+    r"assets/notch/icons/Toda\.icns|"
     r"assets/notch/(?:[a-z-]+\.(?:css|js)|desktop-preview\.jpg|placement-wall\.jpg|idle_portrait_v2_256\.png)|"
     r"assets/notch/gummy-captains/drafts/surface-v3/(?:sour|frost|clear)(?:@2x)?\.png|"
     r"assets/notch/gummy-captains/furfur-motion-01/(?:cast\.js|ensemble\.js|nova/nova\.js)|"
@@ -58,9 +59,7 @@ def mac_asset(event, version):
     return packages[0]
 
 
-def validate_zip(path, manifest, asset):
-    if path.stat().st_size != asset["size"]:
-        raise SystemExit("Incomplete download.")
+def check_zip_contents(path, manifest):
     with zipfile.ZipFile(path) as archive:
         meta = archive.getinfo("Toda/release.json")
         if meta.file_size > 4096 or json.loads(archive.read(meta)) != manifest:
@@ -74,19 +73,28 @@ def validate_zip(path, manifest, asset):
             raise SystemExit("Duplicate package entries.")
         if archive.testzip() is not None:
             raise SystemExit("Damaged package.")
-    return asset_hash(path, asset)
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(PART_SIZE):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def asset_hash(path, asset):
     if path.stat().st_size != asset["size"]:
         raise SystemExit("Incomplete download.")
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(PART_SIZE):
-            digest.update(chunk)
-    value = digest.hexdigest()
+    value = file_digest(path)
     if asset.get("digest") != "sha256:" + value:
         raise SystemExit("GitHub asset digest mismatch.")
+    return value
+
+
+def validate_zip(path, manifest, asset):
+    value = asset_hash(path, asset)
+    check_zip_contents(path, manifest)
     return value
 
 

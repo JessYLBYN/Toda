@@ -68,16 +68,22 @@ class ConnectionsTest(unittest.TestCase):
             self.assertEqual(found[agent],"app")
             self.assertEqual(found["cursor"],"missing")
 
-    def test_reconfirm_on_update_and_revoke(self):
+    def test_keep_grants_on_update_but_reject_stale_writes_and_allow_revoke(self):
         rev = self.select(["codex"], ["claude"])
+        original = self.cfg.path.read_bytes()
         self.assertEqual(Connections(self.home,{},"linux","v1").read()["mode"],"settings")
         if os.name != "nt":
             self.assertEqual(self.cfg.path.stat().st_mode & 0o777,0o600)
         other = Connections(self.home,{},"linux","v2")
-        self.assertEqual(other.describe()["mode"],"update")
+        self.assertEqual(other.describe()["mode"],"settings")
+        self.assertEqual(other.describe()["version"],"v2")
         self.assertEqual(other.describe()["usage"],["codex"])
-        self.assertEqual(other.allowed()["usage"],[])
-        self.assertEqual(other.allowed()["progress"],[])
+        self.assertEqual(other.allowed()["usage"],["codex"])
+        self.assertEqual(other.allowed()["progress"],["claude"])
+        self.assertEqual(other.allowed()["since"],self.cfg.allowed()["since"])
+        with self.assertRaises(Conflict):
+            other.save(dict(revision=rev,version="v1",usage=[],progress=[],language="zh"))
+        self.assertEqual(original,self.cfg.path.read_bytes())
         self.select(cfg=other)
         self.assertEqual(other.allowed()["usage"],[])
         with self.assertRaises(Conflict):
@@ -91,6 +97,17 @@ class ConnectionsTest(unittest.TestCase):
         self.cfg.path.write_bytes(b'{')
         self.assertEqual(other.allowed()["usage"],[])
         self.assertEqual(other.describe()["mode"],"install")
+
+    def test_skipped_setup_and_older_grants_do_not_infer_new_permissions(self):
+        self.select()
+        old=json.loads(self.cfg.path.read_bytes())
+        old.pop('codexTasks')
+        self.cfg.path.write_text(json.dumps(old))
+        upgraded=Connections(self.home,{},"linux","v3")
+        self.assertEqual(upgraded.describe()["mode"],"settings")
+        self.assertFalse(upgraded.describe()["codexTasks"])
+        self.assertEqual(upgraded.allowed()["usage"],[])
+        self.assertEqual(upgraded.allowed()["progress"],[])
 
     def test_filtered_reads_do_not_touch_unselected_files(self):
         self.select(["claude"],["codex"])
@@ -113,10 +130,12 @@ class ConnectionsTest(unittest.TestCase):
         env = fixture_env()
         other = Connections(self.home,env,"linux","v1")
         self.assertEqual(other.summary_provider,"kaon")
-        self.assertEqual(other.describe()["mode"],"update")
+        self.assertEqual(other.describe()["mode"],"settings")
         self.assertTrue(other.describe()["remotePlans"])
         self.assertNotIn("summaryProvider", other.describe())
-        self.assertEqual(other.allowed()["progress"],[])
+        self.assertEqual(other.allowed()["usage"],["codex"])
+        self.assertEqual(other.allowed()["progress"],["codex"])
+        self.assertNotIn("planSharing",other.allowed())
         for field in ("summaryProvider", "planSharing", "remotePlans", "model"):
             with self.assertRaises(ValueError):
                 other.save(dict(version="v1",revision=revision,language="zh",usage=[],progress=["codex"],
@@ -166,6 +185,18 @@ class ConnectionsTest(unittest.TestCase):
         self.assertNotIn(b'private-input-marker', self.store.path.read_bytes())
         self.assertNotIn("private-unrelated-marker",str(self.worker.recent))
         self.assertNotIn("private-unrelated-marker",self.cfg.path.read_text())
+
+    def test_codex_switch_keeps_progress_outside_linked_chats(self):
+        self.cfg.save(dict(revision="", version="v1", language="zh", usage=["codex"],
+                           progress=["codex"], codexTasks=True, codexChat=True))
+        def reply(text):
+            return dict(type="response_item", timestamp=time.time(),
+                        payload=dict(type="message", role="assistant", content=text))
+        linked = self.write(".codex/sessions/linked.jsonl", reply("正在检查界面"))
+        self.write(".codex/sessions/other.jsonl", reply("正在检查登录"))
+        self.worker.scan(self.store, routed_logs={linked})
+        self.assertEqual([row["text"] for row in self.store.read(0)["messages"]],
+                         ["Codex (GPT) · 登录 · 正在检查"])
 
     def test_multiple_chat_formats(self):
         self.select(progress=["claude","workbuddy","antigravity","cline","opencode"])

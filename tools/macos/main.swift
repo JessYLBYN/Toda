@@ -13,7 +13,9 @@ final class EdgePanel:NSPanel {
             NSMenu.popUpContextMenu(context, with:event, for:view)
             return
         }
+        #if !VERIFY
         if event.type == .leftMouseDown {makeKey()}
+        #endif
         super.sendEvent(event)
     }
 }
@@ -31,10 +33,13 @@ final class SurfaceView:WKWebView {
     var screenRect=CGRect.zero
     var hits=[CGRect]()
     var wide=false, prompt=false, edge="top"
+    var moving=false,dragging=false,tracking=false
     var timer:Timer?
     var inside=false, anchored=false
     var enteredAt:Double?,leftAt:Double?
     var screenArgs:[Int]=[]
+    let activity=MenuActivity()
+    var activityEdges=[Int]()
     let settings=["toda.ui.v1","toda.panel.v1"]
     let bundle=Bundle.main.resourceURL!
 
@@ -42,6 +47,9 @@ final class SurfaceView:WKWebView {
         let menu=NSMenu()
         let open=menu.addItem(withTitle:"打开 Toda",action:#selector(reveal),keyEquivalent:"")
         open.target=self
+        if !AXIsProcessTrusted() {
+            menu.addItem(withTitle:"识别菜单栏实时活动…",action:#selector(authorizeActivity),keyEquivalent:"").target=self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle:"退出 Toda",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         window.context=menu
@@ -52,9 +60,13 @@ final class SurfaceView:WKWebView {
         }
         NSApp.mainMenu=bar
     }
+    @objc func authorizeActivity(){
+        let prompt=kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        if AXIsProcessTrustedWithOptions([prompt:true] as CFDictionary) {activity.refresh()}
+    }
     @objc func reveal(){
         anchored=true
-        call("show()")
+        call("openHome()")
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
         reveal()
@@ -62,6 +74,9 @@ final class SurfaceView:WKWebView {
     }
     func call(_ code:String) {
         web.evaluateJavaScript("window.TodaSurface?."+code, completionHandler:nil)
+    }
+    func sendDisplay(){
+        if pageURL != nil {call("screen(...\(screenArgs+activityEdges))")}
     }
     @objc func updateDisplay(){
         guard let display=NSScreen.screens.first else{return}
@@ -76,7 +91,8 @@ final class SurfaceView:WKWebView {
         screenRect=f
         screenArgs=[bar,gap,bottom>4 ? bottom+6 : 0]
         web.setFrameSize(f.size)
-        if pageURL != nil {call("screen(\(bar),\(gap),\(screenArgs[2]))")}
+        sendDisplay()
+        activity.refresh()
     }
     func installSurface() throws {
         let scripts=web.configuration.userContentController
@@ -87,7 +103,7 @@ final class SurfaceView:WKWebView {
         #endif
         let encoded=String(decoding:try JSONEncoder().encode(prefs),as:UTF8.self)
         let boot="""
-        window.todaScreen=\(screenArgs);
+        window.todaScreen=\(screenArgs+activityEdges);
         try { for (const [key,value] of Object.entries(\(encoded))) localStorage.setItem(key,value) } catch {}
         """
         scripts.addUserScript(.init(source:boot,injectionTime:.atDocumentStart,forMainFrameOnly:true))
@@ -100,6 +116,7 @@ final class SurfaceView:WKWebView {
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.host=="127.0.0.1",
               message.frameInfo.request.url?.port==pageURL?.port,let state=message.body as? [String:Any] else{return}
+        if state["launchHome"] as? Bool == true {reveal();return}
         if let prefs=state["prefs"] as? [String:String] {
             #if !VERIFY
             for key in settings {
@@ -117,13 +134,41 @@ final class SurfaceView:WKWebView {
             if !rect.isEmpty {areas.append(rect)}
         }
         guard !areas.isEmpty else{return}
-        let box=areas.reduce(CGRect.null){$0.union($1)}
+        var box=areas.reduce(CGRect.null){$0.union($1)}
         guard box.width<=1050,box.height<=max(740,f.height*0.85) else{return}
         hits=areas
         prompt=state["prompt"] as? Bool ?? false
-        if edge != position {inside=false;leftAt=nil;enteredAt=nil}
+        let inMotion=state["moving"] as? Bool == true
+        if edge != position || moving != inMotion {
+            inside=false;leftAt=nil;enteredAt=nil
+            // Don't immediately open the strip under a stationary pointer on drop.
+            if moving && !inMotion {
+                let hit=hitPoint(NSEvent.mouseLocation)
+                inside=areas.contains{$0.contains(hit)}
+                if expanded && !inside {leftAt=ProcessInfo.processInfo.systemUptime}
+            }
+        }
+        // A click can open the panel between two pointer samples. Start
+        // tracking its exit even if the cursor has already moved away.
+        if position=="top",expanded,!wide,!inMotion,!anchored,!prompt {
+            inside=true
+            enteredAt=nil
+            leftAt=nil
+        }
+        moving=inMotion
+        dragging=moving && state["dragging"] as? Bool == true
+        tracking=state["tracking"] as? Bool == true
+        if moving {
+            // Leave room for the next composited frame as the crop follows the strip.
+            box=box.insetBy(dx:-48,dy:-48).intersection(f)
+        }
         edge=position
         wide=expanded
+        #if !VERIFY
+        if let width=state["meterWidth"] as? CGFloat,width.isFinite,width>=0,width<=320 {
+            activity.configure(top:position=="top" && width>0,width:width)
+        }
+        #endif
         // Keep the layout and CSS pixels fixed as the native crop grows or shrinks.
         var target=box
         #if VERIFY
@@ -132,11 +177,12 @@ final class SurfaceView:WKWebView {
         window.alphaValue = 0.02
         window.ignoresMouseEvents = true
         #endif
-        if window.frame != target {
+        let origin=NSPoint(x:f.minX-box.minX,y:f.minY-box.minY)
+        if window.frame != target || web.frame.origin != origin {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration=0
                 window.setFrame(target,display:false)
-                web.setFrameOrigin(NSPoint(x:f.minX-box.minX,y:f.minY-box.minY))
+                web.setFrameOrigin(origin)
                 window.displayIfNeeded()
             }
         }
@@ -152,10 +198,24 @@ final class SurfaceView:WKWebView {
             #endif
         }
     }
+    // CGRect excludes maxY. The topmost screen row is exactly maxY in
+    // AppKit and y=0 in WebKit. Keep the original coordinates for events.
+    func hitPoint(_ p:NSPoint)->NSPoint {
+        p.y==screenRect.maxY ? NSPoint(x:p.x,y:p.y.nextDown) : p
+    }
     func pointer(_ p:NSPoint,at now:Double){
         guard !hits.isEmpty, window.attachedSheet==nil else{return}
-        let over=hits.contains{$0.contains(p)}
-        let gap=window.frame.contains(p) && !over
+        if tracking {
+            // The launcher is as narrow as 14pt. Track from mouse-down,
+            // even when the first movement is already outside our window.
+            let down=NSEvent.pressedMouseButtons & 1 != 0
+            callPointer(x:p.x-screenRect.minX,y:screenRect.maxY-p.y,down:down)
+            return
+        }
+        if moving {return}
+        let hit=hitPoint(p)
+        let over=hits.contains{$0.contains(hit)}
+        let gap=window.frame.contains(hit) && !over
         #if !VERIFY
         if window.ignoresMouseEvents != gap {window.ignoresMouseEvents=gap}
         #endif
@@ -170,12 +230,20 @@ final class SurfaceView:WKWebView {
         }else{
             enteredAt=nil
             if inside {leftAt=now}
-            if !anchored,let t=leftAt,now-t>0.30,NSEvent.pressedMouseButtons==0 {
+            #if VERIFY
+            let released=true // An offscreen test never owns the user's mouse.
+            #else
+            let released=NSEvent.pressedMouseButtons==0
+            #endif
+            if !anchored,let t=leftAt,now-t>0.30,released {
                 leftAt=nil
                 call("hide()")
             }
         }
         inside=over
+    }
+    func callPointer(x:CGFloat,y:CGFloat,down:Bool){
+        web.evaluateJavaScript("window.TodaDocking?.nativePointer(\(x),\(y),\(down))",completionHandler:nil)
     }
     func applicationDidFinishLaunching(_ note:Notification){
         menus()
@@ -188,7 +256,9 @@ final class SurfaceView:WKWebView {
         window.acceptsMouseMovedEvents=true
         window.animationBehavior = .none
         window.level=NSWindow.Level(rawValue:NSWindow.Level.statusBar.rawValue+1)
-        window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.stationary,.ignoresCycle]
+        // All four launchers and the expanded panel share this window. Let
+        // Mission Control hide and restore it without changing the dock state.
+        window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.transient,.ignoresCycle]
         window.contentView=canvas
         web.autoresizingMask=[]
         web.setValue(false,forKey:"drawsBackground")
@@ -196,6 +266,10 @@ final class SurfaceView:WKWebView {
         web.navigationDelegate=self
         web.uiDelegate=self
         canvas.addSubview(web)
+        activity.changed={ [weak self] edges in
+            self?.activityEdges=edges
+            self?.sendDisplay()
+        }
         updateDisplay()
         NotificationCenter.default.addObserver(self,selector:#selector(updateDisplay),name:NSApplication.didChangeScreenParametersNotification,object:nil)
         do {try installSurface()}catch{return stop("无法加载菜单栏资源。")}
@@ -213,8 +287,18 @@ final class SurfaceView:WKWebView {
         env["PATH"]="/opt/homebrew/bin:/usr/local/bin:"+(env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
         env["PYTHONHOME"]=bundle.appendingPathComponent("Python").path
         env["PYTHONPATH"]=contents.appendingPathComponent("Frameworks").path
+        let input=Pipe()
+        var secret=env.removeValue(forKey:"TODA_KAON_API_KEY").map{Data($0.utf8)}
+        #if !VERIFY
+        if secret==nil && env["TODA_USAGE_DIR"]==nil {secret=SummaryKey.read()}
+        #endif
+        // A single bounded write fits in a fresh pipe. Close before launch,
+        // so the service sees EOF even if it starts without a credential.
+        if let value=secret, value.count<=264 {input.fileHandleForWriting.write(value)}
+        input.fileHandleForWriting.closeFile()
+        env["TODA_SUMMARY_PIPE"]="1"
         server.environment=env
-        server.standardInput=FileHandle.nullDevice
+        server.standardInput=input
         server.standardOutput=pipe
         server.standardError=FileHandle.nullDevice
         server.terminationHandler={ [weak self] _ in
@@ -251,6 +335,7 @@ final class SurfaceView:WKWebView {
     func applicationWillTerminate(_ note: Notification) {
         quitting=true
         timer?.invalidate()
+        activity.configure(top:false,width:0)
         if server.isRunning {server.terminate();server.waitUntilExit()}
     }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
@@ -281,14 +366,20 @@ final class SurfaceView:WKWebView {
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
         if !quitting {webView.reload()}
     }
-    #if VERIFY
     func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){
+        sendDisplay()
+        #if VERIFY
         Task { await self.verifySurface() }
+        #endif
     }
-    #endif
 }
 @main enum Boot {
     @MainActor static func main(){
+        #if !VERIFY
+        if CommandLine.arguments.count==2, let status=SummaryKey.configure(CommandLine.arguments[1]) {
+            exit(status)
+        }
+        #endif
         let app=NSApplication.shared
         let delegate=TodaLauncher()
         app.delegate=delegate

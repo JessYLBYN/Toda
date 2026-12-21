@@ -23,6 +23,8 @@ async function check(browser,file,width,skin){
  assert.equal(await page.locator('#pointer').isHidden(),true,'no tour taking over the side launcher');
  const {x,y,width:w,height:h}=await rail.boundingBox();
  const right=x+w,step=h/5;
+ assert.equal(step,64);
+ assert.equal(w,40);
  assert.equal(await rail.locator('button').count(),5);
  assert.equal(right,width);
  // Count transient opens and closes, not just the state at the end.
@@ -33,7 +35,7 @@ async function check(browser,file,width,skin){
    .observe(trigger,{attributeFilter:['aria-expanded']});
  });
  const changes=()=>page.evaluate(()=>window.changes.splice(0));
- await move(right-20,y+step/2);
+ await move(right-36,y+step/2);
  await page.waitForTimeout(185);
  await move(right-5,y+step/2);
  await move(5,35);
@@ -45,11 +47,26 @@ async function check(browser,file,width,skin){
    // Cross the seam between heads, then the inner boundary of a single face.
    const offset=n%2?1:-1;
    if(i===0)await move(right-7,y+step+offset);
-   else if(i===1)await move(right-(n%2?17:14),mid);
+   else if(i===1)await move(right-(n%2?33:30),mid);
    else await move(right-1,mid+offset);
    await page.waitForTimeout(32);
   }
-  assert.deepEqual(await changes(),['true'],file+' head '+i+' should open once without settling');
+  await move(right-5,mid);
+  await page.waitForTimeout(180);
+  const tip=page.locator('#captainPeek');
+  assert.deepEqual(await changes(),[],file+' head '+i+' must not open a panel');
+  assert(await tip.isVisible());
+  assert.equal(await tip.locator('#peekTitle').innerText(),await page.evaluate(i=>desk.list[i].title,i));
+  const art=await tip.locator('canvas').boundingBox();
+  assert.equal(art.width,3*(await rail.locator('canvas').nth(i).boundingBox()).width);
+  await move(art.x+art.width/2,art.y+art.height/2);
+  await page.waitForTimeout(180);
+  assert(await tip.isVisible(),'keep the tip while moving to its enlarged face');
+  if(i%2===0)await page.locator('#pet').hover();
+  else await page.mouse.click(right-5,mid);
+  await page.locator('.contents.ready').waitFor();
+  assert.deepEqual(await changes(),['true'],file+' head click or lip hover opens exactly once');
+  assert(await tip.isHidden());
   const box=await panel.boundingBox();
   await move(box.x+32,box.y+30);
   await move(right-1,mid);

@@ -8,7 +8,7 @@ import time
 import warnings
 
 from notch_chat_store import ChatError
-from notch_providers import MAX_RESPONSE, MODEL_NAME, PROVIDERS, counts, credential_for, invoke, model_for
+from notch_providers import KAON_FALLBACK, MAX_RESPONSE, MODEL_NAME, PROVIDERS, counts, credential_for, invoke, model_for
 from notch_stages import PRIVATE, summary_payload, summary_result
 
 PROVIDER = PROVIDERS["kaon"]
@@ -69,7 +69,9 @@ def configure(env):
     if MODEL not in env:
         items = catalog(env)
         if items is not None and model not in items:
-            raise PermissionError("Kaon 可用目录中没有默认模型 " + model + "，请检查模型授权。")
+            if KAON_FALLBACK not in items:
+                raise PermissionError("Kaon 目录中没有可用的主模型或备用模型，请检查模型授权。")
+            model = env[MODEL] = KAON_FALLBACK
         if items is None:
             print("暂时无法核对模型目录，保留默认模型。")
     print("本次进度摘要模型", model)

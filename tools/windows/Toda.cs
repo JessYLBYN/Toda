@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -19,6 +20,11 @@ public sealed class LayoutState {
     public double[][] bounds { get; set; }
     public bool wide { get; set; }
     public bool prompt { get; set; }
+    public bool launchHome { get; set; }
+    public bool moving { get; set; }
+    public bool tracking { get; set; }
+    public bool lip { get; set; }
+    public double[] turn { get; set; }
     public string edge { get; set; }
     public Dictionary<string,string> prefs { get; set; }
     public double scale { get; set; }
@@ -37,11 +43,14 @@ sealed class Toda : Form {
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly List<Rectangle> hits = new List<Rectangle>();
     Rectangle area;
-    bool wide, closing, pinned, ready, started;
+    bool wide, closing, pinned, ready, started, moving, tracking;
     long entered = -1, left = -1;
     double scale = 1;
     string page, prefsFile;
     static int exitCode = 1;
+    // Distinct from black eyes and the #050505 handle. Key only the empty
+    // pixels behind the side portraits, leaving all other surfaces unchanged.
+    static readonly Color SideKey = Color.FromArgb(1, 2, 3);
     static readonly Regex Update = new Regex(
         @"^https://github\.com/JessYLBYN/Toda/releases/download/v([0-9]+\.[0-9]+\.[0-9]+)/Toda-v\1-Windows-x64\.msi\z");
     static readonly string[] Keys = { "toda.ui.v1", "toda.panel.v1" };
@@ -90,7 +99,7 @@ sealed class Toda : Form {
             tray.Text = "Toda";
             tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             tray.MouseClick += (s,e) => { if (e.Button == MouseButtons.Left) Reveal(); };
-            tray.BalloonTipClicked += delegate { Reveal(); };
+            tray.BalloonTipClicked += delegate { Reveal(false); };
             tray.Visible = true;
         }
         pointer.Tick += delegate { Track(); };
@@ -128,8 +137,8 @@ sealed class Toda : Form {
             MessageBox.Show("Toda could not start. 请重新打开 Toda。\n" + reason, "Toda");
         Close();
     }
-    void Reveal() {
-        if (ready) { pinned = true; view.ExecuteScriptAsync("TodaSurface.show()"); }
+    void Reveal(bool home = true) {
+        if (ready) { pinned = true; view.ExecuteScriptAsync(home ? "TodaSurface.openHome()" : "TodaSurface.show()"); }
     }
 
     async Task StartAsync() {
@@ -214,6 +223,7 @@ sealed class Toda : Form {
         return safe;
     }
     void Apply(LayoutState m) {
+        if (m.launchHome) { Reveal(); return; }
         if (m.prefs != null) {
             File.WriteAllText(prefsFile, json.Serialize(Filter(m.prefs)));
             return;
@@ -233,10 +243,69 @@ sealed class Toda : Form {
         if (list.Count == 0 || box.Width > 1050*m.scale || box.Height > 900*m.scale) return;
         var region = new Region();
         region.MakeEmpty();
-        foreach (var r in list) region.Union(new Rectangle(r.Left-box.Left,r.Top-box.Top,r.Width,r.Height));
+        bool side = m.lip && (m.edge=="left" || m.edge=="right");
+        if (side) {
+            // Surface.js sends the optional rail first, followed by the
+            // handle and then the optional task tooltip.
+            int handle = list.Count == 1 ? 0 : 1;
+            for (int i = 0; i < list.Count; ++i) {
+                if (i == handle) continue;
+                var r = list[i];
+                region.Union(new Rectangle(r.Left-box.Left,r.Top-box.Top,r.Width,r.Height));
+            }
+            using (var path = new GraphicsPath())
+            using (var transform = new Matrix((float)(m.edge=="right"?-m.scale:m.scale),0,0,
+                                             (float)m.scale,m.edge=="right"?box.Width:0,list[handle].Top-box.Top)) {
+                path.AddBezier(0,0,0,11,12,10,12,21);
+                path.AddLine(12,21,12,43);
+                path.AddBezier(12,43,12,54,0,53,0,64);
+                path.CloseFigure();
+                path.Transform(transform);
+                region.Union(path);
+            }
+        } else if (m.moving && m.turn!=null && m.turn.Length==2 && m.turn[0]>=-90 &&
+                   m.turn[0]<=0 && m.turn[1]>=44 && m.turn[1]<=300) {
+            float d=(float)(44*m.scale), len=(float)(m.turn[1]*m.scale);
+            using (var path=new GraphicsPath())
+            using (var transform=new Matrix()) {
+                path.AddArc(-len/2,-d/2,d,d,90,180);
+                path.AddArc(len/2-d,-d/2,d,d,270,180);
+                path.CloseFigure();
+                transform.Translate(box.Width/2f,box.Height/2f);
+                transform.Rotate((float)m.turn[0]);
+                path.Transform(transform);
+                region.Union(path);
+            }
+        } else if (m.moving && box.Width>2 && box.Height>2) {
+            int d=Math.Min(Math.Min(box.Width,box.Height),(int)(40*m.scale));
+            using (var path=new GraphicsPath()) {
+                path.AddArc(0,0,d,d,180,90);path.AddArc(box.Width-d,0,d,d,270,90);
+                path.AddArc(box.Width-d,box.Height-d,d,d,0,90);path.AddArc(0,box.Height-d,d,d,90,90);
+                path.CloseFigure();
+                region.Union(path);
+            }
+        } else {
+            foreach (var r in list) region.Union(new Rectangle(r.Left-box.Left,r.Top-box.Top,r.Width,r.Height));
+        }
         hits.Clear(); hits.AddRange(list);
+        if (moving && !m.moving) {
+            var cursor = Cursor.Position;
+            cursor.Offset(-area.Left,-area.Top);
+            bool inside = hits.Exists(r=>r.Contains(cursor));
+            entered = inside ? long.MaxValue : -1;
+            left = !inside && m.wide ? clock.ElapsedMilliseconds : -1;
+        }
+        moving=m.moving;tracking=m.tracking;
         wide = m.wide; scale = m.scale;
         SuspendLayout();
+        // Without a colour key the transparent WebView2 rail exposes the
+        // rectangular black Form. Retain the exact handle path when idle.
+        bool portraits = side && list.Count > 1;
+        if (portraits != (TransparencyKey == SideKey)) {
+            TransparencyKey = portraits ? SideKey : Color.Empty;
+            BackColor = portraits ? SideKey : Color.Black;
+            view.DefaultBackgroundColor = portraits ? SideKey : Color.Transparent;
+        }
         Bounds = new Rectangle(area.Left+box.Left,area.Top+box.Top,box.Width,box.Height);
         view.Bounds = new Rectangle(-box.Left,-box.Top,area.Width,area.Height);
         Region = region;
@@ -254,6 +323,12 @@ sealed class Toda : Form {
         var p = Cursor.Position;
         p.Offset(-area.Left,-area.Top);
         var now = clock.ElapsedMilliseconds;
+        if (tracking) {
+            view.ExecuteScriptAsync("window.TodaDocking?.nativePointer("+(int)(p.X/scale)+","+(int)(p.Y/scale)+","+
+                ((MouseButtons & MouseButtons.Left)!=0?"true":"false")+")");
+            return;
+        }
+        if (moving) return;
         if (hits.Exists(r=>r.Contains(p))) {
             pinned = false;
             left = -1;
@@ -274,7 +349,7 @@ sealed class Toda : Form {
 
     async Task Verify() {
         await Task.Delay(1500);
-        if (wide || await view.ExecuteScriptAsync("!!(window.notchChat && window.TodaSurface && document.querySelector('#connections[open] input[name=codexTasks]'))") != "true")
+        if (wide || await view.ExecuteScriptAsync("!!(window.notchChat && window.TodaSurface && document.querySelector('#connections[open] input[name=agent][value=codex]'))") != "true")
             throw new InvalidOperationException("First launch consent missing");
         Reveal();
         await Task.Delay(650);
@@ -286,6 +361,19 @@ sealed class Toda : Form {
         await view.ExecuteScriptAsync("TodaSurface.hide(true)");
         await Task.Delay(950);
         if (wide || Width > 450*scale) throw new InvalidOperationException("Panel failed to collapse");
+        foreach (string edge in new [] { "left", "right" }) {
+            var full = await view.ExecuteScriptAsync(
+                "TodaPreferences.dockTo('" + edge + "');" +
+                "window.dispatchEvent(new CustomEvent('notch:tasks',{detail:notchCaptains.demo()}));" +
+                "document.querySelector('#captainRail img').offsetWidth===64");
+            for (int i=0; i<20 && TransparencyKey!=SideKey; ++i) await Task.Delay(25);
+            if (full!="true" || TransparencyKey!=SideKey || BackColor!=SideKey)
+                throw new InvalidOperationException("Side portrait transparency missing");
+        }
+        await view.ExecuteScriptAsync("TodaPreferences.dockTo('top')");
+        for (int i=0; i<20 && TransparencyKey==SideKey; ++i) await Task.Delay(25);
+        if (TransparencyKey==SideKey) throw new InvalidOperationException("Side transparency remained on top");
+        Console.WriteLine("PASS 64px side portraits and separate window colour key");
         Console.WriteLine("PASS native window, WebView2, local service, Codex consent and edge panel");
         exitCode = 0;
         Close();

@@ -34,7 +34,7 @@
   };
  }
 
- const runningTasks = get('runningTasks');
+ const currentTasks=get('currentTasks'),completedToggle=get('completedToggle'),completedTasks=get('completedTasks');
  const captains=window.notchCaptains;
  const {strings:s}=window.TodaI18n;
  const labelFor=(zh,en)=>window.TodaI18n.locale.startsWith('zh')?zh:en;
@@ -48,7 +48,9 @@
   get('listTab').querySelector('span').textContent=labels.taskList;
   get('usageTab').querySelector('span').textContent=labels.usageDetails;
   get('homeTabs').dir=['ar','fa','he'].includes(TodaI18n.locale)?'rtl':'ltr';
-  runningTasks.setAttribute('aria-label',labels.taskList);
+  completedToggle.dir=get('homeTabs').dir;
+  get('completedLabel').textContent=labels.completed;
+  get('emptyTasks').textContent=labels.noTasks;
   get('sendButton').title=s.send;
   get('attachButton').title=s.attach;
   get('chatPanel').querySelector('.drop-hint').textContent=s.dropAttach;
@@ -59,30 +61,79 @@
   get('enableNotify').setAttribute('aria-label',prefs.labels.authorize);
  }
  localize();
+ function showCompleted(open){
+  completedToggle.setAttribute('aria-expanded',String(open));
+  completedTasks.hidden=!open;
+ }
+ completedToggle.onclick=()=>{
+  const completedOpen=completedTasks.hidden;
+  showCompleted(completedOpen);
+  if(!window.desk?.tour)prefs.rememberPanel({...prefs.panel,completedOpen});
+ };
+ const isCompleted=task=>task.active===false&&/^(completed|done)$/i.test(task.status);
  function taskRow(task) {
   const row = document.createElement('div');
+  const ended=task.active===false;
+  if(ended)row.dataset.history='';
   row.className = 'running-task';
   row.setAttribute('role', 'listitem');
   row.innerHTML = `
-   <span class="captain-number"></span>
-   <div class="task-description"><strong></strong> <span></span><p></p></div>
+   <span class="task-avatar" role="img" translate="no"></span>
+   <div class="task-description"><div class="task-heading"><strong></strong></div><p></p></div>
    <div class="task-runtime"><strong></strong><p></p></div>
   `;
-  const captain = row.querySelector('.captain-number');
-  const number = Number(task.captainId.slice(0,2));
-  const tag = 'Captain-'+number, name = captains.displayName(tag);
-  if(window.desk)captain.append(captains.avatar(task,34));
-  else captain.textContent = name === tag ? String(number) : name;
-  captain.translate = false;
+  const captain = row.querySelector('.task-avatar');
+  const name = task.captainId?captains.displayName('Captain-'+parseInt(task.captainId,10)):task.agentId;
+  if(task.captainId)captain.append(captains.avatar(ended?null:task,40,ended?{id:task.captainId}:null));
+  else {
+   // Backfilled sessions may have run entirely outside Toda.
+   captain.innerHTML='<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="28" height="24" rx="7"/><path d="m9 12 4 4-4 4m7 0h6"/></svg>';
+  }
   captain.setAttribute('aria-label', name);
-  row.querySelector('.task-description strong').textContent = task.title;
-  row.querySelector('.task-description span').textContent = threads.stateName(task);
-  row.querySelector('.task-description p').textContent = task.description||task.agentId;
-  row.querySelector('.task-runtime strong').textContent = captains.age(task);
-  row.querySelector('.task-runtime p').textContent = task.model||'—';
+  captain.title = name;
+  const title = row.querySelector('.task-description strong');
+  title.textContent = title.title = task.title || task.agentId;
+  if(!isCompleted(task)){
+   const state=document.createElement('span');
+   state.textContent=(ended&&prefs.labels[task.status.toLowerCase()])||threads.stateName(task);
+   title.after(state);
+  }
+  const description = row.querySelector('.task-description p');
+  description.textContent = description.title = ended?
+   (task.agentId==='codex'?'Codex':task.agentId)+' · '+historyDate.format(task.endedAt):task.description || task.agentId;
+  row.querySelector('.task-runtime strong').textContent = task.status==='Inactive'?'—':captains.age(task,true);
+  const model = row.querySelector('.task-runtime p');
+  model.textContent = model.title = task.model || '—';
   return row;
  }
- let liveTasks=[];
+ let liveTasks=[],recentTasks=[],historyDate;
+ function renderHistory(){
+  historyDate=new Intl.DateTimeFormat(TodaI18n.locale,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const completed=[],other=[];
+  for(const task of recentTasks)(isCompleted(task)?completed:other).push(taskRow(task));
+  completedTasks.replaceChildren(...completed);
+  get('otherTasks').replaceChildren(...other);
+  get('completedCount').textContent=completed.length.toLocaleString(TodaI18n.locale);
+  completedToggle.hidden=!completed.length;
+  showCompleted(!!completed.length&&prefs.panel.completedOpen);
+  get('emptyTasks').hidden=!!(liveTasks.length||recentTasks.length);
+ }
+ // A task can run for hours without a new snapshot. Refresh just its clock,
+ // leaving the animated artwork and the user's scroll position intact.
+ let runtimeTimer;
+ function syncRuntimes(){
+  clearTimeout(runtimeTimer);
+  if(!liveTasks.length||get('dropdown').inert||get('homePanel').hidden||get('listPanel').hidden)return;
+  liveTasks.forEach((task,i)=>{
+   const clock=currentTasks.children[i].querySelector('.task-runtime strong');
+   const value=captains.age(task,true);
+   if(clock.textContent!==value)clock.textContent=value;
+  });
+  runtimeTimer=setTimeout(syncRuntimes,1000);
+ }
+ const runtimeObserver=new MutationObserver(syncRuntimes);
+ for(const id of ['dropdown','homePanel','listPanel'])
+  runtimeObserver.observe(get(id),{attributeFilter:['hidden','inert']});
  const rail=get('captainRail'),railLimit=5;
  const more=document.createElement('button'),count=document.createElement('span');
  more.type='button';more.className='captain-more';
@@ -94,6 +145,8 @@
   if(!Array.isArray(snapshot))return;
   const tasks=captains.sorted(snapshot);
   liveTasks=tasks;
+  // Resolve the skin for all active conversations before painting the strip.
+  threads.assign(tasks);
   // Only the desktop strip and its placement preview are limited.
   const visible=tasks.slice(0,railLimit),remaining=tasks.length-visible.length;
   captains.render(visible,tasks);
@@ -104,26 +157,33 @@
    if(more!==rail.lastElementChild)rail.append(more);
   }else more.remove();
   prefs.previewTasks(visible);
-  runningTasks.replaceChildren(...tasks.map(taskRow));
-  if(!tasks.length){
-   const empty=document.createElement('p');empty.className='task-empty';empty.textContent=s.empty;runningTasks.append(empty);
-  }
-  threads.assign(tasks);
+  currentTasks.replaceChildren(...tasks.map(taskRow));
+  renderHistory();
+  syncRuntimes();
  }
  const log = get('messages');
  const input = get('chatInput');
  const replyContext = get('replyContext');
  const rendered = new Map();
  const form = get('chatForm');
- let refresh, draftId = null, sending = false, session=null, mailboxes=[], disconnected=false;
+ let refresh, draftId = null, sending = false, session=null, mailboxes=[], routes={}, disconnected=false;
  function showConnection(row){
   if(!chat||!row)return;
   const copy=window.TodaRouteCopy();
   const attached=session?.captain===row.tag;
-  const mailbox=!session&&mailboxes.includes(row.tag);
-  row.binding=demo?null:attached&&session.online&&!disconnected?session.binding:mailbox?'mailbox':null;
+  const route=!demo&&!session&&!disconnected&&routes[row.tag];
+  const mailbox=!session&&!routes[row.tag]&&mailboxes.includes(row.tag);
+  const codex=window.TodaCodexCopy();
+  row.sendRoute=route&&['queue','live','resume','defer','pending'].includes(route.mode)?route.mode:null;
+  row.binding=demo?null:attached&&session.online&&!disconnected?session.binding:
+   row.sendRoute?route.binding:mailbox?'mailbox':null;
+  const readOnly=row.task?.agentId==='codex'?
+   [prefs.labels.settings,prefs.labels.generalTab,prefs.labels.agents,'Codex'].join(' → '):copy[0];
   const note=demo?s.demo:disconnected&&!mailbox?copy[0]:attached?session.online?'':session.name+' · '+copy[0]:
-   mailbox?copy[1]:copy[0];
+   route?.name?window.TodaAgentRouteCopy(route):
+   route?'Codex · '+codex[route.mode==='queue'?1:route.mode==='live'?3:4]:mailbox?copy[1]:readOnly;
+  const changed=row.draftBinding&&row.binding&&row.draftBinding!==row.binding;
+  form.dataset.changed=changed?'true':'false';
   const manual=attached&&session.handoff&&!demo&&row.binding;
   get('handoffActions').hidden=!manual;
   get('handoffText').hidden=!manual;
@@ -140,14 +200,14 @@
    delete form.dataset.handoff;
    delete form.dataset.binding;
   }
-  status('chatConnection',manual?session.name+' · '+copy[1]:note);
-  form.dataset.route=manual?'handoff':row.binding?(mailbox?'mailbox':'agent'):'unbound';
+  status('chatConnection',changed?labelFor('任务已更换，请核对并编辑草稿再发送。','Task changed. Review and edit your draft before sending.'):manual?session.name+' · '+copy[1]:note);
+  form.dataset.route=manual?'handoff':row.binding?(mailbox?'mailbox':row.sendRoute||'agent'):'unbound';
   updateSendButton();
  }
  let reply = null;
  let draft = [];
  function updateSendButton(){
-  get('sendButton').disabled=sending || form.dataset.route==='unbound' || (!input.value.trim()&&!draft.length);
+  get('sendButton').disabled=sending || form.dataset.changed==='true' || ['unbound','pending'].includes(form.dataset.route) || (!input.value.trim()&&!draft.length);
  }
  function status(id, text = '') {
   get(id).textContent = text;
@@ -155,6 +215,11 @@
  }
  function draftChanged() {
   draftId = null;
+  const row=threads.current;
+  if(row){
+   row.draftBinding=input.value.trim()||draft.length?row.binding:null;
+   if(form.dataset.changed==='true')showConnection(row);
+  }
   status('chatStatus');
   updateSendButton();
  }
@@ -299,6 +364,10 @@
    item.dataset.id = message.id;
    rendered.set(message.id, item);
   }
+  if(message.activity&&!message.requiresConfirmation&&!message.choice&&message.author!=='You'){
+   item.hidden=true;
+   return item;
+  }
   item.className = message.author === 'You' ? 'message own' : 'message';
   const author = document.createElement('div');
   author.className = 'author';
@@ -405,6 +474,7 @@
  });
  window.addEventListener('notch:tasks',({detail})=>{
   if(!Array.isArray(detail))return;
+  if(!chat)recentTasks=detail.filter(t=>t.active===false&&Number.isFinite(t.endedAt)&&t.endedAt>Date.now()-86400000);
   setTasks(detail);
   if(chat)return; // The local service publishes these changes into the inbox.
   const next=new Map(captains.sorted(detail).map(t=>[t.id,{...t}]));
@@ -459,7 +529,7 @@
    if(firstBinding===undefined)firstBinding=binding;
    // A restarted listener may own a different session on the same port.
    if(firstBinding!==binding){
-    session=null;mailboxes=[];disconnected=true;
+    session=null;mailboxes=[];routes={};disconnected=true;
     showConnection(threads.current);
     status('chatConnection',labelFor('会话已更换，请保留草稿并重新打开。','Session changed. Save your draft and reopen.'));
     return;
@@ -467,11 +537,16 @@
    session=batch.agentSession||null;
    mailboxes=batch.localSenders||[];
    disconnected=false;
-   showConnection(threads.current);
-   if (batch.taskRevision != null && batch.taskRevision !== taskRevision && !demo) {
-    setTasks(batch.tasks);
-    taskRevision = batch.taskRevision;
+   routes=batch.agentRoutes||{};
+   if(!demo){
+    const updated=Array.isArray(batch.recentTasks);
+    if(updated)recentTasks=batch.recentTasks;
+    if(batch.taskRevision!=null&&batch.taskRevision!==taskRevision){
+     setTasks(batch.tasks);
+     taskRevision=batch.taskRevision;
+    }else if(updated)renderHistory();
    }
+   showConnection(threads.current);
    bell.hidden = false;
    for (const [id, item] of rendered) {
     if (id >= batch.oldest) break;
@@ -498,6 +573,7 @@
    }
    reactions = current;
   }
+  window.addEventListener('toda:connections',()=>refresh?.());
   refresh = chat.subscribe(receive, () => {
    disconnected=true;
    showConnection(threads.current);
@@ -574,19 +650,23 @@
    log.scrollTop = log.scrollHeight;
    return;
   }
-  if(!target.binding||demo||session?.handoff)return;
+  if(!target.binding||target.sendRoute==='pending'||demo||session?.handoff||form.dataset.changed==='true')return;
   const clientId = draftId ??= crypto.randomUUID();
   const message = {clientId,author:'You',threadId:target.tag,text,mentions:[target.tag],replyTo:reply?.id,binding:target.binding};
+  if(target.sendRoute)message.route=target.sendRoute;
   target.sending=true;
   setSending(true);
   status('chatStatus', labelFor('正在发送…','Sending…'));
   try {
-   await chat.send(message, draft.map(entry => entry.file));
+   const receipt=await chat.send(message, draft.map(entry => entry.file));
    if (draftId === clientId) clearDraft();
    else if(target.draft?.id===clientId){
     for(const file of target.draft.files)URL.revokeObjectURL(file.url);
     target.draft=null;
+    target.draftBinding=null;
    }
+   if(receipt?.delivery==='queued'&&message.route==='queue'&&target===threads.current&&!input.value)
+    status('chatStatus',window.TodaCodexCopy()[2]);
   } catch (error) {
    if (draftId === clientId || target.draft?.id===clientId) {
     const reason = {

@@ -12,9 +12,9 @@
  function avoidDock(){
   let lift=0;
   if(notch.dataset.dock==='bottom'&&(edge.matches(':hover')||root.classList.contains('show-dock'))){
-   const strip=(rail.firstElementChild?rail:el('pet')).getBoundingClientRect();
+   const strip=(rail.firstElementChild?rail:el('meter')).getBoundingClientRect();
    const box=dock.getBoundingClientRect();
-   if(strip.right+8>box.left&&strip.left-8<box.right)lift=dock.offsetHeight+24;
+   if(el('meter').getBoundingClientRect().right+8>box.left&&strip.left-8<box.right)lift=dock.offsetHeight+24;
   }
   notch.toggleAttribute('data-raised',lift>0);
   notch.style.setProperty('--lift',lift+'px');
@@ -105,7 +105,7 @@
   time();
  }
  window.addEventListener('resize',fit);
- function closePanels(){desk.hide();menu(false);hideUsage()}
+ function closePanels(){desk.hide();menu(false)}
  // A presentation cursor uses the same menu handlers as mouse input. Cancel
  // timers and release the pointer as soon as the viewer takes control.
  let moveCursor;
@@ -118,7 +118,7 @@
  function replay(){
   stop();closeFinder();closePanels();desk.reset();
   if(reduceMotion.matches){
-   if(notch.dataset.dock)menu(true,'tasks');
+   if(notch.dataset.dock)menu(true);
    else desk.show(desk.list[0]);
    return;
   }
@@ -143,7 +143,7 @@
   ];
   const plan=[
    ...(notch.dataset.dock?[]:topIntro),
-   [notch.dataset.dock?830:1550,()=>notch.dataset.dock?button(0):el('pet'),()=>{desk.hide();menu(true,'tasks')}],
+   [notch.dataset.dock?830:1550,()=>notch.dataset.dock?button(0):el('pet'),()=>{desk.hide();menu(true)}],
    [2450,()=>el('chatMembers').firstElementChild,()=>el('chatMembers').firstElementChild.click()],
    [2350,()=>el('openHome'),()=>el('openHome').click()],
    [1000,()=>el('usageTab'),()=>el('usageTab').click()],
@@ -184,7 +184,7 @@
  });
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  reduceMotion.addEventListener('change',stop);
- if(document.body.hasAttribute('data-open-home')||document.body.hasAttribute('data-open-chat')||new URLSearchParams(location.search).has('chat'))menu(true,'tasks');
+ if(document.body.hasAttribute('data-open-home')||document.body.hasAttribute('data-open-chat')||new URLSearchParams(location.search).has('chat'))menu(true);
  // An automatic tour would open the side panel on a timer and close it as
  // soon as the real pointer arrives. Keep the replay button available.
  else if(!sideDock()&&!document.body.hasAttribute('data-preview-right')&&!new URLSearchParams(location.search).has('manual')&&!reduceMotion.matches)replay();

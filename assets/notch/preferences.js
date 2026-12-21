@@ -8,12 +8,21 @@
  function readSettings(){
   try{return JSON.parse(localStorage.getItem(key)??(rightPreview?localStorage.getItem('toda.ui.v1'):null))}catch{}
  }
- const saved=readSettings();
- let storedSkin=saved?.skin;
- const skins={furfur:'Furfur',classic:'Tough Guy',christmas:'Tough Guy Xmas'};
- const skin=params.get('captainStyle')||saved?.skin;
+ const skins={furfur:'Furfur',classic:'Tough Guy'};
+ // One portrait card. The old "christmas" skin and preview URLs still select its hat.
+ function appearance(saved){
+  const skin=saved?.skin;
+  return {
+   skin:skin==='christmas'?'classic':Object.hasOwn(skins,skin)?skin:desktop?'furfur':'classic',
+   christmas:skin==='christmas'||saved?.christmas===true
+  };
+ }
+ const saved=readSettings(),preview=params.get('captainStyle');
+ let stored=appearance(saved);
+ const selected=preview?appearance({skin:preview}):stored;
+ const artwork=({skin,christmas})=>skin==='classic'&&christmas?'christmas':skin;
  const state={
-  skin:Object.hasOwn(skins,skin)?skin:desktop?'furfur':'christmas',
+  skin:artwork(selected),
   position:rightPreview?'right':['top','right','bottom','left'].includes(saved?.position)?saved.position:'top',
   language:i18n.supported(params.get('lang'))||i18n.supported(saved?.language)||'system',
   confirm:saved?.confirm!==false,quiet:saved?.quiet!==false,
@@ -48,6 +57,7 @@
  prefs.panel={
   view:last?.view==='chat'||last?.tab==='chatTab'||(!last&&startInChat)?'chat':'home',
   tab:last?.tab==='usageTab'?'usageTab':'listTab',
+  completedOpen:last?.completedOpen===true,
   thread:typeof last?.thread==='string'?last.thread:null,
   settings:layoutPreview||last?.settings===true||(!last&&document.body.hasAttribute('data-open-settings')),
   settingsTab:layoutPreview?'orderTab':tabs.find(t=>t.id===last?.settingsTab)?.id||tabs[0].id
@@ -59,14 +69,14 @@
  // File previews can try the controls but never grant access to the local service.
  const demoKey='toda.preview-agents.v1';
  const ids=['codex','cursor','claude','opencode','cline'];
- let demo={usage:ids,progress:ids};
+ let demo={usage:ids,progress:ids,codexTasks:true,codexChat:true};
  try{
   const stored=JSON.parse(localStorage.getItem(demoKey));
   if(Array.isArray(stored?.usage)&&Array.isArray(stored?.progress))demo=stored;
  }catch{}
  prefs.previewAgents=(selection)=>{
   if(selection){
-   demo={usage:selection.usage,progress:selection.progress,codexTasks:!!selection.codexTasks};
+   demo={usage:selection.usage,progress:selection.progress,codexTasks:!!selection.codexTasks,codexChat:!!selection.codexChat};
    try{localStorage.setItem(demoKey,JSON.stringify(demo))}catch{}
   }
   return demo;
@@ -91,8 +101,9 @@
     try{
      // A skin change in another window must preserve this preview's placement.
      const latest=readSettings();
-     localStorage.setItem(key,JSON.stringify({...state,...latest,[change]:state[change]}));
-     if(change==='skin'||!latest?.skin)storedSkin=state.skin;
+     const choice=change==='skin'||!latest?.skin?currentSkin():appearance(latest);
+     localStorage.setItem(key,JSON.stringify({...state,...latest,[change]:state[change],...choice}));
+     if(change==='skin'||!latest?.skin)stored=choice;
     }catch{showStatus(i18n.locale.startsWith('zh')?'当前浏览器只允许在本页保留设置。':'Settings are available for this page only.')}
    }
    window.dispatchEvent(new CustomEvent('toda:preference',{detail:change}));
@@ -199,32 +210,51 @@
   state.position=edge;apply('position');
  });
  prefs.previewTasks=placement.update;
- const skinInputs=new Map();
- function selectSkin(skin,persist=true){
-  state.skin=skin;
-  skinInputs.get(skin).checked=true;
-  apply('skin',persist);
+ prefs.dockTo=placement.dockTo;
+ const skinInputs=new Map(),hat=get('christmasHat'),hatOption=get('christmasOption');
+ function currentSkin(){
+  return {skin:state.skin==='furfur'?'furfur':'classic',christmas:hat.checked};
+ }
+ function paintSamples(){
+  if(page.hidden||get('skinPanel').hidden)return;
+  for(const [skin,input] of skinInputs){
+   const art=input.nextElementSibling,style=artwork({skin,christmas:hat.checked});
+   if(art.dataset.skin===style)continue;
+   art.dataset.skin=style;
+   art.replaceChildren(...(skin==='furfur'?[1,8,3]:[3,1,11]).map(n=>sample(style,n)));
+  }
+ }
+ function selectSkin(choice,persist=true){
+  const previous=state.skin;
+  state.skin=artwork(choice);
+  skinInputs.get(choice.skin).checked=true;
+  hat.checked=choice.christmas;
+  hatOption.hidden=choice.skin!=='classic';
+  paintSamples();
+  if(persist||previous!==state.skin)apply('skin',persist);
   gallery.sync();
  }
+ hat.onchange=()=>selectSkin(currentSkin());
  for(const [skin,name] of Object.entries(skins)){
   const label=document.createElement('label'),input=document.createElement('input'),title=document.createElement('span');
   const art=document.createElement('span');art.className='skin-sample';art.setAttribute('aria-hidden','true');
-  input.type='radio';input.name='skin';input.value=skin;input.checked=state.skin===skin;
+  input.type='radio';input.name='skin';input.value=skin;
   skinInputs.set(skin,input);
-  input.onchange=()=>selectSkin(skin);
+  input.onchange=()=>selectSkin({skin,christmas:hat.checked});
   title.translate=false;title.textContent=name;
   label.append(input,art,title);get('skinOptions').append(label);
  }
+ selectSkin(selected,false);
  // Separate preview windows share the selection. Repaint without writing it back.
  function syncSettings(){
-  const latest=readSettings(),next=latest?.skin;
+  const latest=readSettings(),next=appearance(latest);
   if(!rightPreview&&['top','right','bottom','left'].includes(latest?.position)&&latest.position!==state.position){
    state.position=latest.position;
    placement.syncEdge();
   }
-  if(!skinInputs.has(next)||next===storedSkin)return;
-  storedSkin=next;
-  if(next!==state.skin)selectSkin(next,false);
+  if(!latest?.skin||next.skin===stored.skin&&next.christmas===stored.christmas)return;
+  stored=next;
+  selectSkin(next,false);
  }
  window.addEventListener('storage',event=>{if(event.key===key)syncSettings()});
  window.addEventListener('focus',syncSettings);
@@ -243,12 +273,7 @@
    get(tab.getAttribute('aria-controls')).hidden=!selected;
   }
   positionTab();
-  if(!page.hidden&&!get('skinPanel').hidden&&!get('skinOptions').querySelector('.skin-sample>*')){
-   for(const label of get('skinOptions').children){
-    const skin=label.firstChild.value;
-    for(const n of skin==='furfur'?[1,8,3]:[3,1,11])label.querySelector('.skin-sample').append(sample(skin,n));
-   }
-  }
+  paintSamples();
   gallery.sync();placement.sync();
  }
  for(const [i,tab] of tabs.entries()){

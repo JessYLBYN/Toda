@@ -1,12 +1,14 @@
-"""Explicitly attach one local captain to one Codex App Server thread."""
-import json
-import subprocess
+"""Bind one captain to an exact Codex App Server thread."""
+import os
 import threading
 import time
 from collections import deque
 from hashlib import sha256
 from concurrent.futures import Future, TimeoutError
 from pathlib import Path
+from notch_activity import Activity
+from notch_questions import Followup, pick_values
+from notch_codex_transport import LocalSocket, control_socket
 from uuid import UUID, uuid4
 
 from notch_chat_store import ChatError, ChatStore, DEFAULT_DB, parse_message
@@ -46,6 +48,24 @@ def question_list(questions):
         return result
 
 
+def public_plan(rows):
+    """Normalize public steps from app-server notifications or the update_plan tool."""
+    order = ("completed", "inProgress", "pending")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 128:
+        return
+    steps = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("step"), str) or not row["step"].strip():
+            return
+        status = "inProgress" if row.get("status") == "in_progress" else row.get("status")
+        if status not in order:
+            return
+        steps.append((order.index(status), row["step"].strip()[:1000]))
+    if sum(i == 1 for i, _ in steps) == 1:
+        steps.sort(key=lambda pair: pair[0])
+        return dict(step=1 + sum(i == 0 for i, _ in steps), steps=[s for _, s in steps])
+
+
 class CodexChat:
     def __init__(self, thread, captain, store):
         self.thread = thread
@@ -54,23 +74,52 @@ class CodexChat:
         self.lock = threading.RLock()
         self.send_lock = threading.Lock()
         self.pending = {}
+        self.followup = Followup(store, self.tag)
         self.calls = {}
         self.echoes = deque(maxlen=32)
         self.started = set()
         self.online = False
         self.turn = None
-        self.proc = None
+        self.transport = None
+        self.closed = threading.Event()
+        self.accept_events = True
         self.task = dict(id=uuid4().hex, agentId="codex", captainId=captain, title="Codex",
                          status="Running", startedAt=int(time.time() * 1000), model="Codex")
 
-    def connect(self):
-        self.proc = subprocess.Popen(
-            ["node", str(Path(__file__).with_name("codex_socket.cjs")), self.thread],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        self.activity = Activity(store, self.tag, self.task["id"])
+
+    def initialize(self, transport):
+        self.transport = transport
         threading.Thread(target=self.listen, daemon=True).start()
         self.call("initialize", dict(clientInfo=dict(name="toda_chat", version="1.0"),
                                     capabilities=dict(experimentalApi=True)))
         self.write(dict(method="initialized", params={}))
+
+    def connect(self, socket_path=None, *, loaded_only=False):
+        path = socket_path or control_socket(Path.home(), os.environ)
+        if not path:
+            raise ChatError(503, "codex_offline")
+        try:
+            self.initialize(LocalSocket(path))
+            if loaded_only:
+                # A different Codex client may own the active turn. Never
+                # restore a second copy from disk just to make it writable.
+                cursor = None
+                for _ in range(20):
+                    page = self.call("thread/loaded/list", dict(cursor=cursor, limit=100))
+                    if self.thread in page["data"]:
+                        break
+                    cursor = page.get("nextCursor")
+                    if not cursor:
+                        raise ChatError(409, "not_loaded")
+                else:
+                    raise ChatError(409, "not_loaded")
+            self.resume()
+        except Exception:
+            self.close()
+            raise
+
+    def resume(self):
         # Do not fetch old turns, descriptions, previews or chat logs.
         result = self.call("thread/resume", dict(threadId=self.thread, excludeTurns=True))
         if result["thread"]["id"] != self.thread:
@@ -87,8 +136,9 @@ class CodexChat:
     def write(self, data):
         with self.lock:
             try:
-                self.proc.stdin.write(json.dumps(data, allow_nan=False) + "\n")
-                self.proc.stdin.flush()
+                if self.closed.is_set():
+                    raise ChatError(503, "codex_offline")
+                self.transport.send(data)
             except (ValueError, OSError):
                 raise ChatError(503, "codex_offline") from None
 
@@ -108,11 +158,11 @@ class CodexChat:
 
     def listen(self):
         try:
-            for line in self.proc.stdout:
-                msg = json.loads(line)
+            for msg in self.transport:
                 with self.lock:
                     if "method" in msg:
-                        if self.online and msg.get("params", {}).get("threadId") == self.thread:
+                        if (self.online and self.accept_events and not self.closed.is_set()
+                                and msg.get("params", {}).get("threadId") == self.thread):
                             self.event(msg)
                         continue
                     call = self.calls.get(msg.get("id"))
@@ -124,11 +174,14 @@ class CodexChat:
                         continue
                     result = msg["result"]
                     if method == "thread/resume":
-                        self.online = result["thread"]["id"] == self.thread
+                        self.online = not self.closed.is_set() and result["thread"]["id"] == self.thread
                     if method == "turn/start":
                         self.turn = result["turn"]["id"]
                     future.set_result(result)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, ChatError):
+            pass
         finally:
+            self.closed.set()
             with self.lock:
                 self.online = False
                 self.task.pop("progress", None)
@@ -138,13 +191,15 @@ class CodexChat:
                         call.set_exception(ChatError(503, "codex_offline"))
 
     def close(self):
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-            self.proc.wait(timeout=4)
+        self.closed.set()
+        self.online = False
+        if self.transport:
+            self.transport.close()
 
     def event(self, msg):
         method, p = msg["method"], msg["params"]
         if method == "turn/started":
+            self.followup.expire()
             if self.turn != p["turn"]["id"]:
                 self.task.pop("progress", None)
             self.turn = p["turn"]["id"]
@@ -152,22 +207,16 @@ class CodexChat:
             # Use only public plan steps from this turn. A plan without an
             # explicit current step cannot drive a centred progress rail.
             self.task.pop("progress", None)
-            rows = p.get("plan")
-            order = ("completed", "inProgress", "pending")
-            if not isinstance(rows, list) or not 1 <= len(rows) <= 128 or not all(
-                    isinstance(row, dict) and row.get("status") in order and
-                    isinstance(row.get("step"), str) and row["step"].strip() for row in rows):
-                return
-            if sum(row["status"] == "inProgress" for row in rows) != 1:
-                return
-            steps = sorted(rows, key=lambda row: order.index(row["status"]))
-            self.task["progress"] = dict(
-                step=1+sum(row["status"] == "completed" for row in rows),
-                steps=[row["step"].strip()[:1000] for row in steps])
+            progress = public_plan(p.get("plan"))
+            if progress:
+                self.task["progress"] = progress
         elif method == "turn/completed":
             if self.turn == p["turn"]["id"]:
                 self.turn = None
                 self.task.pop("progress", None)
+                state = p["turn"].get("status")
+                if state in ("failed", "interrupted", "completed"):
+                    self.activity.note("finish" if state == "completed" else "issue")
             self.resolve("turnId", p["turn"]["id"])
             self.started = {k for k in self.started if k[0] != p["turn"]["id"]}
         elif method in ("thread/closed", "thread/archived"):
@@ -180,6 +229,7 @@ class CodexChat:
             questions = question_list(p.get("questions"))
             if not questions or any(v["request"] == msg["id"] for v in self.pending.values()):
                 return
+            self.followup.expire()
             key = uuid4().hex
             entry = self.store.append(dict(author=self.tag, text=questions[0]["question"],
                                            requiresConfirmation=True), choice=dict(key=key, questions=questions))
@@ -187,6 +237,8 @@ class CodexChat:
                                      ids=[q["id"] for q in p["questions"]], questions=questions)
         elif method == "item/started":
             item = p["item"]
+            if self.turn and p["turnId"] == self.turn:
+                self.activity.tool(item["type"])
             if item["type"] in ("userMessage", "agentMessage"):
                 self.started.add((p["turnId"], item["id"]))
         elif method == "item/completed":
@@ -197,6 +249,7 @@ class CodexChat:
                 return
             self.started.remove(pair)
             if item["type"] == "userMessage":
+                self.followup.expire()
                 text = "\n".join(part["text"] for part in item["content"] if part["type"] == "text")
                 for cid, original in self.echoes:
                     if item.get("clientId") == cid or (not item.get("clientId") and text == original):
@@ -204,7 +257,11 @@ class CodexChat:
                         return
                 author = "You"
             elif item["type"] == "agentMessage":
-                text, author = item["text"], self.tag
+                text = item["text"]
+                final = item.get("phase") in (None, "final_answer")
+                if not (not self.pending and final and self.followup.offer(text)):
+                    self.activity.reply(text, client_id="codex-"+item["id"], final=final)
+                return
             else:
                 return
             for pos in range(0, len(text), 8000):
@@ -221,6 +278,8 @@ class CodexChat:
 
     def answer(self, data):
         key, picks = data.get("key"), data.get("selected")
+        if isinstance(key, str) and key in self.followup.pending():
+            return self.followup.answer(data, self.send)
         with self.lock:
             req = self.pending.get(key) if isinstance(key, str) else None
             if not self.online or data.get("threadId") != self.tag or not req or "selected" in req:
@@ -229,13 +288,7 @@ class CodexChat:
                 raise ChatError(400, "invalid_choice")
             answers = {}
             for qid, question, pick in zip(req["ids"], req["questions"], picks):
-                if type(pick) is int and 0 <= pick < len(question["options"]):
-                    label = question["options"][pick]["label"]
-                elif question["other"] and isinstance(pick, str) and pick.strip() and len(pick) <= 2000:
-                    label = pick.strip()
-                else:
-                    raise ChatError(400, "invalid_choice")
-                answers[qid] = dict(answers=[label])
+                answers[qid] = dict(answers=pick_values(question, pick))
             self.write(dict(id=req["request"], result=dict(answers=answers)))
             req["selected"] = picks
 
@@ -273,4 +326,6 @@ class CodexChat:
                     if echo in self.echoes:
                         self.echoes.remove(echo)
                 raise
-            return self.store.append(data)
+            receipt = self.store.append(data)
+            self.followup.sent(cid)
+            return receipt

@@ -27,6 +27,8 @@ PROVIDERS = {
     "kaon": Provider("Kaon Router", "kaon-router.kaonai.com", "/v1/chat/completions",
                      "TODA_KAON_API_KEY", "kaon/gemini-3.1-flash-lite"),
 }
+# The fallback belongs to the same router and uses the same inference grant.
+KAON_FALLBACK = "kaon/claude-haiku-4-5-20251001"
 MAX_RESPONSE = 2 * 1024 * 1024
 MODEL_NAME = re.compile(r"(?!sk-|.*(?:sk-kaon-|kaon_pat_))[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}", re.I)
 
@@ -47,6 +49,15 @@ def credential_for(key, env):
 def model_for(key, env):
     model = env.get("TODA_" + key.upper() + "_MODEL", PROVIDERS[key].model)
     return model if MODEL_NAME.fullmatch(model) else None
+
+
+def summary_models(key, env):
+    primary = model_for(key, env)
+    if not primary:
+        return ()
+    if key == "kaon" and primary != KAON_FALLBACK:
+        return primary, KAON_FALLBACK
+    return (primary,)
 
 
 def call_key(key, response_id):

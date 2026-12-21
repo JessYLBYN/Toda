@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -46,7 +45,8 @@ def stage(payload, python, sdk):
             (payload / Path(name).name).write_bytes(z.read(name))
     names = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     for name in sorted(filter(runtime, names)):
-        if name in ("tools/build_notch_notify.py", "tools/notch_notify/main.swift", "assets/notch/desktop-preview.jpg"):
+        if name in ("tools/build_notch_notify.py", "tools/notch_notify/main.swift",
+                    "assets/notch/desktop-preview.jpg", "assets/notch/icons/Toda.icns"):
             continue
         source = ROOT / name
         if source.is_symlink() or ROOT not in source.resolve().parents:
@@ -57,8 +57,7 @@ def stage(payload, python, sdk):
     for name in ("Surface.css", "Surface.js"):
         shutil.copyfile(SRC.parent / "macos" / name, payload / name)
     shutil.copyfile(SRC / "service.py", payload / "service.py")
-    png = (payload / "app/assets/notch/idle_portrait_v2_256.png").read_bytes()
-    (payload / "Toda.ico").write_bytes(struct.pack("<HHHBBBBHHII", 0,1,1,0,0,0,0,1,32,len(png),22) + png)
+    shutil.copyfile(ROOT / "assets/notch/icons/Toda.ico", payload / "Toda.ico")
 
 
 def installer(payload, version, display):
@@ -76,6 +75,7 @@ def installer(payload, version, display):
     SUB(product, "Condition", Message="Toda requires 64-bit Windows 10 or later.").text = (
         "Installed OR (VersionNT64 AND TODABUILD >= 10240)")
     SUB(product, "Icon", Id="Toda.ico", SourceFile=str(payload / "Toda.ico"))
+    SUB(product, "Binary", Id="TodaSetupIcon", SourceFile=str(payload / "Toda.ico"))
     SUB(product, "Property", Id="ARPPRODUCTICON", Value="Toda.ico")
     SUB(product, "Property", Id="ARPURLINFOABOUT", Value="https://github.com/JessYLBYN/Toda")
     target = SUB(product, "Directory", Id="TARGETDIR", Name="SourceDir")
@@ -119,7 +119,9 @@ def installer(payload, version, display):
     SUB(ui, "Publish", Dialog="ExitDialog", Control="Finish", Event="EndDialog", Value="Return",
         Order="999").text = "1"
     dlg = SUB(ui, "Dialog", Id="Welcome", Width="340", Height="154", Title="Toda Setup")
-    SUB(dlg, "Control", Id="Title", Type="Text", X="18", Y="14", Width="306", Height="26",
+    SUB(dlg, "Control", Id="AppIcon", Type="Icon", X="17", Y="7", Width="34", Height="34",
+        Text="TodaSetupIcon", IconSize="48", FixedSize="yes")
+    SUB(dlg, "Control", Id="Title", Type="Text", X="60", Y="17", Width="264", Height="24",
         Text="{&WixUI_Font_Bigger}" + display)
     SUB(dlg, "Control", Id="Info", Type="Text", X="18", Y="50", Width="306", Height="60",
         Text="Install Toda for your Windows account. The assistant opens at the edge of your desktop. "

@@ -1,4 +1,4 @@
-"""Local discovery and versioned, opt-in access for Toda's agent integrations."""
+"""Local discovery and persistent, opt-in access for Toda's agent integrations."""
 import hashlib
 import json
 import os
@@ -29,8 +29,7 @@ APPS = {"codex": "Codex", "workbuddy": "WorkBuddy", "opencode": "OpenCode"}
 
 
 def preview_version():
-    # This checkout has no package/installer manifest. A changed app build requires
-    # confirmation; restarting on another port or editing docs/tests does not.
+    # Reject stale form submissions across builds without expiring saved choices.
     tools = Path(__file__).resolve().parent
     assets = tools.parent / "assets/notch"
     digest = hashlib.sha256()
@@ -142,6 +141,7 @@ class Connections:
                     or not re.fullmatch("[a-f0-9]{32}", data["revision"])
                     or not all(valid_selection(data[k], k) for k in PERMISSIONS)
                     or type(data.get("codexTasks", False)) is not bool
+                    or type(data.get("codexChat", False)) is not bool
                     or not isinstance(data["since"], dict)
                     or not all(type(data["since"][k]) is int and data["since"][k] > 0 for k in data["progress"])
                     or data["language"] not in ("zh", "en")):
@@ -149,9 +149,9 @@ class Connections:
         except (OSError, KeyError, TypeError, ValueError, RecursionError):
             return dict(mode="install", version=self.version, revision="", usage=[], progress=[],
                         since={}, language="en")
-        # A previous local-only grant cannot silently become a remote plan grant.
-        review = self.summary_provider and data["progress"] and data.get("planSharing") != self.summary_provider
-        data["mode"] = "update" if data["version"] != self.version or review else "settings"
+        # A valid selection (including an empty one) completes onboarding for
+        # this local profile. New capabilities remain off until selected.
+        data["mode"] = "settings"
         return data
 
     def allowed(self):
@@ -163,9 +163,8 @@ class Connections:
     def describe(self):
         state = self.read()
         result = {k: state[k] for k in ("revision", "mode", "usage", "progress", "language")}
-        # Missing on older installations. The UI may suggest it at onboarding,
-        # but the discovery worker requires explicit confirmation.
-        result["codexTasks"] = state.get("codexTasks")
+        result["codexTasks"] = state.get("codexTasks", False) if state["mode"] == "settings" else None
+        result["codexChat"] = bool(result["codexTasks"] and state.get("codexChat"))
         agents = []
         for key, name in AGENTS.items():
             try:
@@ -180,14 +179,15 @@ class Connections:
         return dict(result, version=self.version, agents=agents, remotePlans=bool(self.summary_provider),
                     providers=[dict(id=k, name=p.name) for k,p in PROVIDERS.items()])
 
-    def save(self, request):
+    def save(self, request, *, summary_sources=None):
         if isinstance(request, dict) and request.get("chat") == []:
             request = {k:v for k,v in request.items() if k != "chat"}
         if isinstance(request, dict):
-            request = {"codexTasks": False, **request}
-        fields = {"revision", "version", "language", "codexTasks", *PERMISSIONS}
+            request = {"codexTasks": False, "codexChat": False, **request}
+        fields = {"revision", "version", "language", "codexTasks", "codexChat", *PERMISSIONS}
         if (not isinstance(request, dict) or set(request) != fields
-                or type(request["codexTasks"]) is not bool
+                or type(request["codexTasks"]) is not bool or type(request["codexChat"]) is not bool
+                or (request["codexChat"] and not request["codexTasks"])
                 or request["language"] not in ("zh", "en")
                 or not all(valid_selection(request[k], k) for k in PERMISSIONS)):
             raise ValueError()
@@ -200,6 +200,12 @@ class Connections:
             payload = dict(request, revision=uuid.uuid4().hex, since=since)
             if self.summary_provider and since:
                 payload["planSharing"] = self.summary_provider
+                # A local provisioning command may consent to a narrower set
+                # than a fresh save after viewing the sharing notice in Toda.
+                if summary_sources is not None:
+                    if not valid_selection(summary_sources) or not set(summary_sources) <= since.keys():
+                        raise ValueError()
+                    payload["summarySources"] = summary_sources
             self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
             fd, path = tempfile.mkstemp(dir=self.path.parent, prefix=".connections-")
             try:

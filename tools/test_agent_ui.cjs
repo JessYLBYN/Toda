@@ -49,8 +49,9 @@ async function test(browser,kind){
    assert.deepEqual(await $('.choice-option').allInnerTexts(),['allow_once','reject_once']);
    assert.equal(await $('.stage-list [aria-current=step] .stage-name').innerText(),'test');
    await $('.choice-option').last().click();
-   await page.getByText('answer received',{exact:true}).waitFor();
-   await $('#taskProgress').waitFor({state:'hidden'});
+   await page.waitForFunction(()=>document.querySelector('.stage-list [aria-current=step] .stage-name')?.textContent==='已回复');
+   assert(!/answer received|current reply/.test(await $('#messages').innerText()));
+   assert.equal(await $('#messages .own p').innerText(),'continue my task');
    assert.doesNotMatch(await $('#messages').innerText(),/old conversation|wrong thread|hidden/);
    await $('[data-thread="Captain-3"]').click();
    await $('#chatInput').fill('not connected');

@@ -146,6 +146,15 @@ window.TodaPlacement=function(panel,prefs,sample,save){
  return {
   update(rows){tasks=rows;draw()},
   syncEdge,
+  // A drop on the real desktop takes precedence over an uncommitted
+  // choice in the miniature. Keep both views and the stored edge in sync.
+  dockTo(edge){
+   const button=edges.find(b=>edgeOf(b)===edge);
+   if(!button||drag)return;
+   select(button);
+   commit();
+   applyEdge();
+  },
   sync(){
    end();
    if(panel.closest('[hidden]')){

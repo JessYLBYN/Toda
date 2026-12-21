@@ -2,11 +2,16 @@
 import argparse
 import json
 import os
+import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 from notch_chat import ChatBridge, captain_ids
 from notch_codex_tasks import CodexTasks
+from notch_codex_routes import CodexRoutes
+from notch_agent_routes import AgentRoutes
+from notch_agent_tasks import enabled
+import threading
 from notch_connections import Connections, Conflict, valid_selection
 from notch_display import screens
 from notch_progress import Progress
@@ -27,6 +32,9 @@ class PreviewServer(ThreadingHTTPServer):
         super().__init__(*args, **kwargs)
         self.connections = connections or Connections()
         self.codex_tasks = CodexTasks(self.connections, captain_ids)
+        self.codex_routes = CodexRoutes(self.connections)
+        self.agent_routes = AgentRoutes(self.connections)
+        self.discovery_lock = threading.RLock()
         self.active_tasks = []
         self.task_revision = 0
         self.collector = UsageCollector(self.connections.home, self.connections.env, self.connections.platform)
@@ -35,6 +43,13 @@ class PreviewServer(ThreadingHTTPServer):
         self.updates = Updates(env=self.connections.env)
         self.local_senders = set()
         self.reports = Reports()
+
+    def server_close(self):
+        if hasattr(self, 'codex_routes'):
+            self.codex_routes.close()
+            self.agent_routes.prune()
+            self.codex_tasks.agents.index.close()
+        super().server_close()
 
 
 class Preview(ChatBridge, SimpleHTTPRequestHandler):
@@ -63,6 +78,11 @@ class Preview(ChatBridge, SimpleHTTPRequestHandler):
                     with self.server.collector.lock:
                         self.server.collector.cache.clear()
                     self.server.reports = Reports()
+                with self.server.discovery_lock:
+                    if not data.get('codexChat'):
+                        self.server.codex_routes.close()
+                    self.server.agent_routes.prune(enabled(data))
+                    self.server.codex_tasks.agents.revoke(enabled(data))
                 return self.chat_json(200, dict(revision=revision))
             except Conflict:
                 return self.chat_json(409, dict(error="settings_changed"))
@@ -143,6 +163,7 @@ def setup_terminal(config):
     if answer not in ("y", "n", ""):
         raise ValueError()
     choices["codexTasks"] = answer == "y" if answer else bool(state.get("codexTasks"))
+    choices["codexChat"] = choices["codexTasks"] and bool(state.get("codexChat"))
     print(json.dumps(choices))
     if input("输入 yes 确认 / Type yes to save > ").strip() != "yes":
         return
@@ -167,8 +188,15 @@ if __name__ == "__main__":
     parser.add_argument("--captain", default="01-curious", help="captain for the attached thread")
     args = parser.parse_args()
     # Never inherit the Toda inference key in a coding agent, browser or helper.
+    summary_pipe = os.environ.pop("TODA_SUMMARY_PIPE", None) == "1"
     local_env = dict(os.environ)
     os.environ.pop("TODA_KAON_API_KEY", None)
+    if summary_pipe and local_env.get("TODA_MAC_APP") == "1":
+        from notch_providers import valid_inference_key
+        value = sys.stdin.buffer.read(265)
+        if value.isascii() and valid_inference_key(value.decode("ascii")):
+            local_env["TODA_KAON_API_KEY"] = value.decode("ascii")
+        del value
     if args.kaon or args.test_kaon:
         from notch_kaon import configure, run_sample
         try:

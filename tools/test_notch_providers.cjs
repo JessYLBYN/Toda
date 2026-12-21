@@ -67,7 +67,7 @@ const server=spawn('python3',['-B','-c',script,home],{cwd:root,stdio:['ignore','
   }
   await $('#connections').screenshot({path:shot('settings')});
   await click('localAgents');
-  await choice('codex','usage').check();
+  await choice('codex','agent').check();
   await click('saveSetup');
   await $('#connections').waitFor({state:'hidden'});
   await click('pet');await captain(1);

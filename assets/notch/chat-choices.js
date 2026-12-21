@@ -1,10 +1,12 @@
 // A request stays with its original chat bubble even when the user switches captains.
 window.TodaChoices = function(item,message,chat,refresh) {
- const {key,questions}=message.choice;
+ const {key,questions,external,queued}=message.choice;
+ const locale=window.TodaI18n.locale;
+ const externalLabel=locale==='zh-Hans'?'请在 Codex 中回答':locale==='zh-Hant'?'請在 Codex 中回答':'Reply in Codex';
  const {strings:s}=window.TodaI18n;
  const selected=Array(questions.length).fill(null),groups=[];
  const notice=document.createElement('div');
- let sending=false,closed=false;
+ let sending=false,closed=!!external;
  item.classList.add('choice-card');
  notice.className='choice-notice';
  notice.setAttribute('role','status');
@@ -13,10 +15,11 @@ window.TodaChoices = function(item,message,chat,refresh) {
    const pick=selected[index];
    buttons.forEach((button,i)=>{
     button.disabled=closed||sending;
-    button.setAttribute('aria-pressed',String(pick===i));
+    button.setAttribute('aria-pressed',String(Array.isArray(pick)?pick.includes(i):pick===i));
    });
    if(field){
-    field.disabled=submit.disabled=closed||sending;
+    field.disabled=closed||sending;
+    submit.disabled=closed||sending||(!field.value.trim()&&!(Array.isArray(pick)&&pick.length));
     if(typeof pick==='string')field.value=pick;
     field.parentNode.hidden=closed&&typeof pick!=='string';
     field.parentNode.classList.toggle('chosen',typeof pick==='string');
@@ -32,7 +35,7 @@ window.TodaChoices = function(item,message,chat,refresh) {
   if(picks?.length)selected.splice(0,picks.length,...picks);
   item.dataset.choiceState=picks?.length?'answered':'closed';
   item.querySelector('.choice-face')?.remove();
-  notice.textContent=picks?.length?'':'—';
+  notice.textContent=picks?.length?(queued?window.TodaCodexCopy()[2]:''):'—';
   paint();
  }
  async function choose(index,pick){
@@ -78,22 +81,37 @@ window.TodaChoices = function(item,message,chat,refresh) {
    mark.setAttribute('aria-hidden','true');
    mark.innerHTML='<path d="m8 6 4 4-4 4"/><path d="m5.5 10.5 3 3 6-7"/>';
    button.append(mark);
-   button.onclick=()=>choose(index,i);
+   button.onclick=()=>{
+    if(closed||sending)return;
+    if(!q.multiple)return choose(index,i);
+    const was=Array.isArray(selected[index])?selected[index]:[];
+    const next=was.includes(i)?was.filter(n=>n!==i):[...was,i].sort((a,b)=>a-b);
+    selected[index]=next.length?next:null;
+    if(group.field)group.field.value='';
+    paint();
+   };
    group.buttons.push(button);section.append(button);
   });
-  if(q.other){
+  if(q.other&&!external){
    const row=document.createElement('div'),field=document.createElement('input'),submit=document.createElement('button');
    row.className='choice-custom';
    field.type='text';field.maxLength=2000;field.dir='auto';field.placeholder=s.message;
    field.setAttribute('aria-label',s.message);
    submit.type='button';submit.append(document.querySelector('#sendButton svg').cloneNode(true));submit.setAttribute('aria-label',s.send);
-   submit.onclick=()=>{if(field.value.trim())choose(index,field.value.trim())};
+   submit.onclick=()=>{
+    if(field.value.trim())choose(index,field.value.trim());
+    else if(Array.isArray(selected[index]))choose(index,selected[index]);
+   };
    field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit.click()}};
    field.oninput=()=>{if(!sending){selected[index]=null;paint()}};
    row.append(field,submit);section.append(row);Object.assign(group,{field,submit});
   }
   item.append(section);
  }
+ if(external){
+  item.dataset.choiceState='external';
+  notice.textContent=externalLabel;
+ }else if(queued)notice.textContent=window.TodaCodexCopy()[1];
  item.append(notice);
  paint();
  item.updateChoice=(pending,answers)=>{

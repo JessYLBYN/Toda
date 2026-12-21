@@ -65,7 +65,7 @@ async function build(){
    script(portraitPlayer)+
    ['portrait-names.js','chat-locales.js','preference-locales.js','skin-gallery.js','display.js','placement.js','preferences.js','updates.js','task-progress.js','chat-choices.js','private-threads.js'].map(file=>script(read(root,file))).join('')+
    script(part('scene.js'))+script(tabs)+script(usage)+script(read(root,'connections.js'))+script(part('desktop.js'))+
-   script(read(root,'scroll-marks.js'))+'</body></html>';
+   script(read(root,'scroll-marks.js'))+script(read(root,'docking.js'))+'</body></html>';
   assert(html.includes('window.TodaThreads') && html.includes('id="chatName"'));
   assert(!html.includes('src="assets/')&&!html.includes('<script src=')&&!html.includes('desktop-preview.jpg'));
   const file=path.join(project,'output/Toda-Desktop.html');

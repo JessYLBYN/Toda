@@ -23,6 +23,9 @@ try {
     if ($installed.version -ne $manifest.version -or $installed.preview -ne $manifest.preview) {throw 'Wrong version'}
     $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
     if ($target -ne "$dir\Toda.exe") {throw 'Incorrect shortcut target'}
+    if ((Get-FileHash "$dir\Toda.ico").Hash -ne (Get-FileHash 'assets/notch/icons/Toda.ico').Hash) {
+        throw 'Installed Toda icon does not match the packaged artwork'
+    }
     Write-Host 'PASS MSI installation, version and Start menu entry'
     $run = Start-Process $target -ArgumentList '--smoke-test' -PassThru -NoNewWindow
     if (!$run.WaitForExit(65000)) { $run.Kill(); throw 'Timed out starting Toda' }

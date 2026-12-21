@@ -48,10 +48,14 @@
 .drop .skin {filter:var(--panel-shadow)}
 .drop .skin path {fill:var(--island-color);stroke:none}
 /* Only the visible top panel covers the strip. Keep its trigger usable. */
-#notch:not([data-dock]):has(> .drop[aria-hidden=false]) :is(#captainRail,.island),
-#notch:not([data-dock]):has(> .drop[aria-hidden=false]) #pet::before {visibility:hidden}
+#notch:not([data-dock]):has(> .drop[aria-hidden=false]) :is(#captainRail,.island) {visibility:hidden}
 #notch:not([data-dock]):has(> .drop[aria-hidden=false]) .island {z-index:2}
 #notch:not([data-dock]):has(> .drop[aria-hidden=false]) #pet {visibility:visible}
+/* The SVG extends above its viewport. Keep the whole black strip hittable
+   after the triggering face or meter disappears, including screen y=0. */
+#notch:not([data-dock]).expanded #dropdown::before {
+ content:"";position:absolute;inset:auto 0 100%;height:var(--bar-height);pointer-events:auto;
+}
 #dropdown :is(.side-rail>button[aria-pressed=true],.side-rail>button[aria-expanded=true]) {color:var(--panel-link)}
 @media(prefers-reduced-transparency:no-preference) {
  #dropdown :is(.side-rail>button[aria-pressed=true],.side-rail>button[aria-expanded=true],#skinOptions label) {
@@ -372,7 +376,7 @@
 .choice-short .choice-option {flex:1 1 auto;padding:7px 27px;color:var(--choice-ink)}
 .choice-short .choice-option span {text-align:center}
 .choice-short svg {right:5px}
-.choice-option svg path+path,.choice-short svg path:first-child,.choice-option:is(:disabled,[aria-pressed=true]) path:first-child {display:none}
+.choice-option svg path+path,.choice-short .choice-option svg path:first-child,.choice-option:is(:disabled,[aria-pressed=true]) path:first-child {display:none}
 .choice-option[aria-pressed=true] path+path {display:block}
 .choice-option:enabled:is(:hover,:focus-visible) {
  background:color-mix(in srgb,var(--tint) 13%,var(--surface-hover));color:var(--choice-ink)
@@ -393,8 +397,10 @@
 .choice-custom input {min-width:0;flex:1;font-size:12px;border:0;background:none;color:inherit}
 .choice-custom input::placeholder {color:var(--menu-muted)}
 .choice-custom button {padding:0;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:0;color:var(--accent);background:none}
-.choice-custom button:hover:enabled {background:var(--panel-fill)}
-.choice-custom button:disabled {display:none}
+.choice-custom button:enabled {background:var(--accent);color:var(--panel-solid)}
+.choice-custom button:hover:enabled {filter:brightness(1.1)}
+.choice-card[data-choice-state] .choice-custom button:disabled {display:none}
+.choice-custom button:disabled {opacity:.45}
 .choice-custom svg {width:17px;height:17px}
 .choice-notice {font-size:11px;color:var(--menu-muted);text-align:right}
 .choice-notice:empty {display:none}
@@ -458,22 +464,40 @@
 
 .task-list {margin:0 var(--content-inset) 8px}
 .running-tasks {height:100%;overflow:auto;overscroll-behavior:contain}
-.running-tasks:has(.task-empty) {display:grid;place-items:center}
+.running-tasks:has(.task-empty:not([hidden])) {display:grid;place-items:center}
+.running-tasks>[role=list]:empty {display:none}
+#completedToggle {
+ display:flex;align-items:center;gap:8px;width:100%;min-height:34px;
+ padding:5px 13px;border:0;border-radius:11px;color:var(--menu-muted);
+ background:transparent;font-size:13px;font-weight:580;text-align:start;
+}
+#currentTasks:not(:empty)+#completedToggle {margin-top:5px}
+#completedToggle:is(:hover,:focus-visible) {color:var(--menu-text);background:var(--panel-light)}
+#completedToggle:focus-visible {outline:2px solid var(--panel-link);outline-offset:-2px}
+#completedToggle:active {background:var(--panel-fill)}
+#completedToggle svg {flex:none}
+#completedToggle[dir=rtl] svg {transform:rotate(180deg)}
+#completedToggle[aria-expanded=true] svg {transform:rotate(90deg)}
+#completedCount {font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;opacity:.8}
+@media(prefers-reduced-motion:no-preference){
+ #completedToggle svg {transition:transform .16s ease}
+ #completedTasks:not([hidden]) {animation:reveal-completed .16s ease-out}
+}
+@keyframes reveal-completed {from{opacity:0;transform:translateY(-3px)}}
 .running-task {
- display:grid;grid-template-columns:58px minmax(0,1fr) max-content;align-items:center;
- column-gap:18px;min-height:44px;padding:2px 2px 2px 0;color:var(--menu-text);
+ display:grid;grid-template-columns:40px minmax(0,1fr) fit-content(38%);align-items:center;
+ column-gap:12px;min-height:54px;padding:4px 2px 4px 0;color:var(--menu-text);
 }
-.captain-number {
- justify-self:center;display:grid;place-items:center;min-width:24px;padding:0 6px;height:24px;
- background:var(--menu-selected);border-radius:7px;
- font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;
-}
-.task-description {text-align:left;line-height:19px}
-.task-runtime {line-height:19px}
+.task-avatar {display:grid;place-items:center}
+.running-task[data-history] .task-avatar {opacity:.75;color:var(--menu-muted)}
+.task-avatar :is(img,canvas) {display:block;max-width:100%}
+.task-description,.task-runtime {min-width:0;line-height:19px}
+.task-description {text-align:left}
+.task-heading {display:flex;align-items:baseline;gap:7px}
 .task-description strong,.task-runtime strong {font-size:15px;font-weight:600}
-.task-description span {margin-left:7px;color:var(--menu-muted)}
+.task-description span {flex:none;max-width:50%;color:var(--menu-muted)}
 .running-task p {margin:1px 0;color:var(--menu-muted)}
-.task-description p {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-heading>*,.running-task p {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .task-runtime {text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .task-empty {align-self:center;margin:auto;color:var(--menu-muted)}
 #notch:not([data-joined]) {--notch-width:min(calc(var(--cutout,185) * 1px),var(--screen-gap-limit,100vw))}
@@ -482,22 +506,38 @@
  width:100%;max-width:none;display:flex;align-items:center;justify-content:center;pointer-events:none;
 }
 #notch[data-joined] :is(#captainRail,#captainPeek,.island) {pointer-events:auto}
-#notch[data-joined] #captainRail {position:relative;right:auto;padding-right:0}
-#notch[data-joined] .island {grid-template-columns:18px max-content;gap:0}
-#notch[data-joined] #pet::before {
- content:"";width:1px;height:13px;border-radius:1px;background:#ffffff50;transform:translateX(3px);
+/* The bottom is always one continuous strip, just like a flat top.
+   Its left inset uses one captain slot, even when no tasks are active. */
+#notch {--top-slot:max(28px,var(--bar-height))}
+#notch:is([data-joined]:not([data-dock]),[data-dock=bottom]) #captainRail {
+ position:relative;right:auto;padding-right:0;box-shadow:1px 0 var(--island-color);
 }
-#notch[data-joined] #pet:is(:hover,:focus-visible)::before {background:white}
-#notch[data-joined] #captainRail:empty ~ .island #pet::before {width:5px;height:5px;border-radius:50%}
+#notch:is([data-joined]:not([data-dock]),[data-dock=bottom]) .island {
+ --inset:var(--menu-bar-type);grid-template-columns:calc(var(--inset) * 2 / 3) max-content;gap:0;
+}
+#notch:is([data-joined]:not([data-dock]),[data-dock=bottom]) #captainRail:empty ~ .island {
+ grid-template-columns:var(--inset) max-content;
+}
+#notch:is([data-joined]:not([data-dock]),[data-dock=bottom]) .island .meter {padding:0 var(--inset) 0 0}
+#notch[data-joined]:not([data-dock]) #pet {cursor:pointer}
 #captainRail {position:absolute;right:100%;top:0;display:flex;width:max-content;flex-direction:row-reverse;align-items:center;height:var(--bar-height);padding:0 3px 0 6px;background:var(--island-color);color:white;border-radius:0 0 0 10px;z-index:2}
 #captainRail:empty,#captainPeek[hidden]{display:none}
 .notch-wrap:has(#captainRail:not(:empty)) .island{border-bottom-left-radius:0}
-#captainRail button{position:relative;display:grid;place-items:center;width:28px;height:32px;border:0;padding:0;background:none;color:inherit}
-#captainRail img{width:22px;height:22px;display:block}
+/* Fit the whole animation frame between one-point top and bottom insets. */
+#captainRail {
+ --top-head:min(var(--top-slot),calc(var(--bar-height) - 2px));
+}
+#captainRail button{position:relative;display:grid;place-items:center;width:var(--top-slot);height:var(--bar-height);border:0;padding:0;background:none;color:inherit}
+#captainRail :is(img,canvas){width:var(--top-head);height:var(--top-head);display:block}
+/* Crop transparent padding only in the full-face views. Older WebViews
+   still get the entire artwork in the same box. */
+#notch:not([data-dock=left],[data-dock=right]) #captainRail img,
+#orderDock:is([data-edge=top],[data-edge=bottom]):not(.moving) #orderCrew img,
+.task-avatar img {object-fit:contain;object-view-box:var(--art-frame,none)}
 #captainRail button:focus-visible{outline-offset:-2px}
 #captainRail .captain-extra{position:absolute;right:0;bottom:1px;width:var(--badge-size);height:var(--badge-size);border-radius:50%;background:#fafafa;color:#171818;box-shadow:0 0 0 1px #050505;font:650 9px/var(--badge-size) -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 /* The row runs right-to-left. Keep the overflow control at its visual right edge. */
-#captainRail .captain-more {order:-1;cursor:pointer}
+#captainRail .captain-more {order:-1;cursor:pointer;width:min(28px,var(--top-slot))}
 .captain-overflow {
  --diameter:22px;--scale:.49;
  flex:none;display:grid;place-items:center;box-sizing:border-box;width:var(--diameter);height:var(--diameter);
@@ -510,21 +550,59 @@
 #captainRail .captain-more:is(:hover,:focus-visible) .captain-overflow {background:#205682;color:white}
 @media(max-width:480px){
  #notch:has(.captain-more) {--screen-gap-limit:clamp(30px,100vw - 368px,112px)}
- #captainRail:has(.captain-more) button {width:clamp(22px,(100vw - 60px) / 12,28px)}
+ #captainRail:has(.captain-more) {--top-slot:clamp(22px,(100vw - 60px) / 12,28px)}
 }
-#captainPeek{position:absolute;z-index:4;top:var(--bar-height);display:flex;align-items:center;gap:10px;padding-top:4px;isolation:isolate;animation:captain-pop .16s ease-out;transform-origin:24px 0}
-#captainPeek img{width:48px;height:48px}
-.captain-tip{position:relative;width:max-content;max-width:360px;padding:7px 13px;background:var(--panel-sheen),var(--panel-wash);color:var(--panel-text);--secondary:var(--panel-muted);border-radius:14px;box-shadow:0 3px 12px #0003,inset 0 0 0 1px var(--panel-edge);font:500 13px/1.45 -apple-system,system-ui,sans-serif;-webkit-backdrop-filter:var(--panel-blur);backdrop-filter:var(--panel-blur)}
+#captainPeek {
+ position:absolute;z-index:4;top:var(--bar-height);display:flex;align-items:center;gap:10px;
+ width:max-content;max-width:calc(100vw - 32px);padding-top:4px;pointer-events:auto;
+ isolation:isolate;cursor:pointer;
+}
+#captainPeek>:is(img,canvas) {
+ width:var(--peek-size);height:var(--peek-size);flex:none;
+ object-fit:contain;--flip:var(--face-direction,1);transform:scaleX(var(--flip));
+}
+#notch:not([data-dock=left],[data-dock=right]) #captainPeek img {object-view-box:var(--art-frame,none)}
+#notch[data-dock=bottom] #captainPeek {
+ top:auto;bottom:calc(var(--lift) + var(--bar-height));padding:0 0 4px;--tip-y:6px;
+}
+#notch:is([data-dock=left],[data-dock=right]) #captainPeek {
+ max-width:calc(100vw - var(--side-width) - 4px);
+}
+#notch[data-dock=left] #captainPeek {left:var(--side-width);padding:0 0 0 3px;--tip-x:-6px;--tip-y:0px}
+#notch[data-dock=right] #captainPeek {
+ right:var(--side-width);flex-direction:row-reverse;padding:0 3px 0 0;--tip-x:6px;--tip-y:0px;
+}
+@media(max-width:430px){
+ #notch:is([data-dock=left],[data-dock=right]) #captainPeek {flex-direction:column}
+ #notch:is([data-dock=left],[data-dock=right]) .captain-tip {max-width:100%}
+ #notch:is([data-dock=left],[data-dock=right]) .captain-tip:before {
+  left:50%;top:auto;bottom:100%;transform:translateX(-50%);
+  border:5px solid transparent;border-top:0;border-bottom:8px solid var(--panel-wash);
+ }
+}
+#notch[data-dock=right] .captain-tip:before {left:100%;right:auto;transform:scaleX(-1)}
+.captain-tip{position:relative;min-width:0;width:max-content;max-width:360px;padding:7px 13px;background:var(--panel-sheen),var(--panel-wash);color:var(--panel-text);--secondary:var(--panel-muted);border-radius:14px;box-shadow:0 3px 12px #0003,inset 0 0 0 1px var(--panel-edge);font:500 13px/1.45 -apple-system,system-ui,sans-serif;-webkit-backdrop-filter:var(--panel-blur);backdrop-filter:var(--panel-blur)}
 .captain-tip:before{content:"";position:absolute;right:100%;top:14px;border:5px solid transparent;border-left:0;border-right:8px solid var(--panel-wash)}
 .captain-tip>div{display:flex;align-items:baseline;gap:10px}.captain-tip strong,.captain-tip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.captain-tip time{flex:none;font-variant-numeric:tabular-nums}.captain-tip span{display:block;color:var(--secondary)}
 #captainName {flex:none;color:var(--secondary);font-weight:600}
-@keyframes captain-pop{from{transform:translateY(-3px) scale(.92);opacity:.3}to{transform:none;opacity:1}}
-@media(prefers-reduced-motion:reduce){#captainPeek{animation:none}}
+@keyframes captain-pop {
+ from {transform:translate(var(--tip-x,0),var(--tip-y,-5px)) scale(var(--growth,.88)) scaleX(var(--flip,1));opacity:.25}
+}
+@media(prefers-reduced-motion:no-preference){
+ #captainPeek>* {animation:captain-pop .18s ease-out}
+ #captainPeek>:is(img,canvas) {
+  --growth:.333;animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.78,.26,1);
+  transform-origin:50% 0;
+ }
+ #notch[data-dock=bottom] #captainPeek>:is(img,canvas) {transform-origin:50% 100%}
+ #notch[data-dock=left] #captainPeek>:is(img,canvas) {--tip-x:-33%;transform-origin:center}
+ #notch[data-dock=right] #captainPeek>:is(img,canvas) {--tip-x:33%;transform-origin:center}
+}
 
 /* A docked launcher and its panel use the same edge as their origin. */
 #notch[data-dock] {
  position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;max-width:none;
- pointer-events:none;--lift:0px;--head:32px;
+ pointer-events:none;--lift:0px;
 }
 #notch[data-dock] #dropdown {z-index:6;transform:none;left:0}
 #notch:is([data-dock=left],[data-dock=right]) #dropdown {
@@ -532,61 +610,153 @@
 }
 #notch[data-dock=right] #dropdown {left:auto;right:0}
 #notch[data-dock=bottom] #dropdown {
- top:auto;bottom:var(--lift);left:min(22px,(100% - min(630px,100% - 18px)) / 2);
+ top:auto;bottom:var(--lift);left:min(var(--top-slot),(100% - min(630px,100% - 18px)) / 2);
  max-height:calc(100% - var(--bar-height) - var(--lift) - 8px);
 }
-#notch[data-dock].expanded #dropdown {pointer-events:auto}
+#notch.expanded #dropdown {pointer-events:auto}
 #notch[data-dock] .contents:not(.ready) {clip-path:url(#menu-shape)}
-#notch[data-dock] :is(#meterRegion,#captainPeek,#captainRail:not(:empty) ~ .island),
+#notch:is([data-dock=left],[data-dock=right]) #meterRegion,
 #notch[data-dock] #captainRail::before,#notch[data-dock] .island::after {display:none}
-#notch[data-dock] .island {grid-template-columns:24px;height:24px}
-#notch[data-dock] #pet::before {
- content:"";width:7px;height:7px;border-radius:50%;transform:none;background:#bfe4ff;box-shadow:0 1px 4px #0006;
-}
 #notch[data-dock] :is(#captainRail,.island) {
- position:absolute;inset:auto;box-shadow:none;background:transparent;pointer-events:auto;
- padding:0;overflow:hidden;opacity:1;transition:opacity .14s ease;
+ position:relative;inset:auto;pointer-events:auto;transition:opacity .14s ease;
 }
 #notch[data-dock].expanded :is(#captainRail,.island) {
  opacity:0;pointer-events:none;visibility:hidden;
 }
-#notch[data-dock] #captainRail button {width:32px;height:24px;cursor:pointer;flex:none}
-#notch[data-dock] #captainRail {height:24px}
+#notch[data-dock=bottom] {
+ display:flex;align-items:flex-end;justify-content:flex-start;padding-left:var(--top-slot);
+}
 #notch[data-dock=bottom] :is(#captainRail,.island) {
- bottom:var(--lift);left:22px;border-radius:0;transition:bottom .32s cubic-bezier(.25,.7,.26,1),opacity .14s;
+ bottom:var(--lift);flex:none;transition:bottom .32s cubic-bezier(.25,.7,.26,1),opacity .14s;
 }
+#notch[data-dock=bottom] #captainRail {border-radius:10px 0 0 0}
+#notch[data-dock=bottom] .island {border-radius:0 10px 0 0}
+#notch[data-dock=bottom] #captainRail:empty ~ .island {border-top-left-radius:10px}
+/* Each upright face straddles the edge. Include an 8pt inner margin for
+   the file badge and a continuous pointer path to the enlarged face. */
+#notch:is([data-dock=left],[data-dock=right]),
+#orderDock:is([data-edge=left],[data-edge=right]):not(.moving) {
+ --head:calc(64 * var(--side-unit));--side-inset:calc(8 * var(--side-unit));
+ --side-width:calc(var(--head) / 2 + var(--side-inset));
+}
+/* The independent lip sits below the faces or at the centre when idle. */
+#notch:is([data-dock=left],[data-dock=right]) {
+ --side-unit:1px;
+ display:grid;grid-template-columns:100%;grid-template-rows:1fr auto 1fr;justify-items:start;
+}
+#notch[data-dock=right] {justify-items:end}
 #notch:is([data-dock=left],[data-dock=right]) :is(#captainRail,.island) {
- top:50%;transform:translateY(-50%);flex-direction:column;width:24px;height:max-content;border-radius:0;
+ grid-row:2;grid-column:1;align-self:start;justify-self:auto;
+ padding:0;overflow:hidden;box-shadow:none;background:transparent;border-radius:0;
 }
-#notch[data-dock=left] :is(#captainRail,.island) {left:0}
-#notch[data-dock=right] :is(#captainRail,.island) {right:0}
-#notch:is([data-dock=left],[data-dock=right]) #captainRail button {height:32px;width:24px}
-#notch:is([data-dock=left],[data-dock=right]) #captainRail .captain-more {order:1}
-#notch[data-dock] #captainRail .captain-extra {bottom:0;right:0;box-shadow:0 1px 3px #0004}
-#notch[data-dock=right] #captainRail .captain-extra {right:auto;left:0}
-#notch[data-dock] #captainRail .captain-overflow {--diameter:18px}
+#notch:is([data-dock=left],[data-dock=right]) #captainRail {
+ flex-direction:column;width:var(--side-width);height:max-content;
+}
+#notch:is([data-dock=left],[data-dock=right]) .island {
+ width:14px;height:64px;grid-template-columns:100%;gap:0;
+}
+#notch:is([data-dock=left],[data-dock=right]) #captainRail:not(:empty) ~ .island {grid-row:3}
+#notch:is([data-dock=left],[data-dock=right]) #pet::after {
+ content:"";display:block;width:12px;height:64px;background:var(--island-color);
+ clip-path:path("M0 0 C0 11 12 10 12 21 V43 C12 54 0 53 0 64 Z");
+}
+#notch[data-dock=left] #pet::after {justify-self:start}
+#notch[data-dock=right] #pet::after {justify-self:end;transform:scaleX(-1)}
+#notch[data-dock=bottom] #usageBubble {
+ top:auto;bottom:100%;margin:0;transform-origin:0 100%;
+}
+#notch[data-dock=bottom] #usageBubble::before {transform:scaleY(-1)}
+#notch[data-dock=bottom]:has(>.drop[aria-hidden=false]) :is(#captainRail,.island) {visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ #notch[data-dock][data-emptied]:not(.expanded) #captainRail:empty ~ .island #pet::after {
+  animation:dock-lip-arrive .32s cubic-bezier(.18,.85,.24,1.14);
+ }
+ #notch[data-dock=bottom][data-emptied]:not(.expanded) #captainRail:empty ~ .island .meter {
+  animation:dock-meter-arrive .3s cubic-bezier(.2,.8,.22,1);
+ }
+}
+@keyframes dock-lip-arrive {from{scale:.3 .72;opacity:0}}
+@keyframes dock-meter-arrive {from{transform:translateY(80%);opacity:0}}
+
+/* A thin grab mark lives in the existing top margin on all three pages. */
+#dockGrip {
+ position:absolute;z-index:5;top:0;left:50%;width:112px;height:15px;transform:translateX(-50%);
+ touch-action:none;cursor:grab;pointer-events:auto;
+}
+#dockGrip::before {
+ content:"";display:block;width:35px;height:3px;margin:6px auto 0;
+ background:#ffffff45;border-radius:4px;transition:background .16s;
+}
+#dockGrip:hover::before {background:#ffffff91}
+#dropdown[inert] #dockGrip {visibility:hidden}
+#notch:not(.expanded) :is(#captainRail button,#pet,#meter,#captainPeek img) {
+ cursor:grab;touch-action:none;
+}
+#notch :is(#captainRail,#captainPeek,.task-avatar,.chat-person) img {-webkit-user-drag:none}
+#dropdown :is(.menu-summary,.thread-header,.home-controls,.task-avatar,.chat-person),
+#notch :is(#captainRail,.island,#captainPeek img) {-webkit-user-select:none;user-select:none}
+#dropdown :is(.menu-summary,.thread-header,.home-controls,.task-avatar,.chat-person) {cursor:grab}
+#desktopScene[data-moving] {cursor:grabbing;-webkit-user-select:none;user-select:none}
+#desktopScene[data-moving] #notch {opacity:var(--carry-fade,1);pointer-events:none;z-index:111}
+#desktopScene[data-moving] #notch * {pointer-events:none!important}
+#desktopScene[data-moving] #notch .island {transition:none;opacity:1}
+#desktopScene[data-moving] #notch #pet::after,
+#desktopScene[data-moving] #notch .meter {animation:none}
+#dockFlight {
+ position:absolute;z-index:110;pointer-events:none;overflow:hidden;isolation:isolate;
+ background:var(--island-color);color:white;will-change:transform;
+}
+#dockFlight.turning {background:transparent}
+#dockFlight.turning::before {
+ content:"";position:absolute;top:50%;left:50%;height:44px;width:var(--length);
+ background:var(--island-color);opacity:var(--ink);border-radius:22px;
+ transform:translate(-50%,-50%) rotate(var(--turn));
+}
+#dockFlight .dock-passenger {
+ position:absolute;left:0;top:0;width:32px;height:32px;display:grid;place-items:center;
+}
+#dockFlight .dock-passenger :is(canvas,img) {display:block;width:100%;height:100%}
+#dockFlight .captain-extra:not([hidden]) {
+ position:absolute;right:-1px;bottom:0;width:var(--badge-size);height:var(--badge-size);
+ border-radius:50%;background:#fafafa;color:#171818;text-align:center;
+ font:650 9px/var(--badge-size) -apple-system,system-ui,sans-serif;
+}
+#dockFlight .island {
+ position:absolute;inset:0 auto auto 0;display:flex;height:100%;background:none;pointer-events:none;
+}
+#dockFlight .island .meter {padding:0 1em}
+#dockFlight .island::after {display:none}
+#dockFlight[data-target]::after {
+ content:"";position:absolute;inset:0;margin:auto;background:#fff9;border-radius:3px;
+ width:min(36px,55%);height:2px;
+}
+#dockFlight[data-target=top]::after {bottom:auto;top:2px}
+#dockFlight[data-target=bottom]::after {top:auto;bottom:2px}
+#dockFlight:is([data-target=left],[data-target=right])::after {width:2px;height:min(22px,55%)}
+#dockFlight[data-target=left]::after {right:auto;left:2px}
+#dockFlight[data-target=right]::after {left:auto;right:2px}
+#notch:is([data-dock=left],[data-dock=right]) #captainRail button {height:var(--head);width:100%;flex:none;cursor:pointer}
+#notch:is([data-dock=left],[data-dock=right]) #captainRail .captain-more {order:1;height:32px}
+#notch:is([data-dock=left],[data-dock=right]) #captainRail .captain-extra {
+ bottom:var(--side-inset);right:var(--side-inset);box-shadow:0 1px 3px #0004;
+}
+#notch[data-dock=right] #captainRail .captain-extra {right:auto;left:var(--side-inset)}
+#notch:is([data-dock=left],[data-dock=right]) #captainRail .captain-overflow {--diameter:18px}
 /* Keep faces upright. On either side the screen edge bisects the artwork. */
 :is(#notch[data-dock=left],#orderDock[data-edge=left]) {--head-x:0%;--head-y:50%}
 :is(#notch[data-dock=right],#orderDock[data-edge=right]) {--head-x:100%;--head-y:50%}
-:is(#notch[data-dock=bottom],#orderDock[data-edge=bottom]) {--head-x:50%;--head-y:84%}
 /* With an off-centre face, show the head rather than the tail. */
 #notch[data-dock=left] #captainRail [data-face-side=left],
 #notch[data-dock=right] #captainRail [data-face-side=right],
 #orderDock[data-edge=left] #orderCrew [data-face-side=left],
 #orderDock[data-edge=right] #orderCrew [data-face-side=right] {--face-direction:-1}
-#notch[data-dock] #captainRail :is(img,canvas),
-#orderDock:not([data-edge=top],.moving) #orderCrew :is(img,canvas) {
+#notch:is([data-dock=left],[data-dock=right]) #captainRail :is(img,canvas),
+#orderDock:is([data-edge=left],[data-edge=right]):not(.moving) #orderCrew :is(img,canvas) {
  position:absolute;left:var(--head-x);top:var(--head-y);width:var(--head);height:var(--head);
  transform:translate(-50%,-50%) scaleX(var(--face-direction,1));pointer-events:none;transition:none;
 }
-/* The clipped artwork and badges are the mouse targets. The wider button
-   slots still provide the original touch targets on touch-only screens. */
-@media (hover:hover) {
- #notch[data-dock] #captainRail {pointer-events:none}
- #notch[data-dock]:not(.expanded) #captainRail :is(img,canvas,.captain-extra,.captain-overflow) {
-  pointer-events:auto;-webkit-user-drag:none;
- }
-}
+#captainRail [aria-describedby=captainPeek] img,
+#notch[data-dock] #captainRail [data-peek] canvas {opacity:.55}
 @media(prefers-reduced-motion:reduce) {
  #notch[data-dock] :is(#captainRail,.island) {transition:none}
 }

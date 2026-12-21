@@ -25,7 +25,7 @@
  min-height:0;gap:13px;padding:12px min(18px,var(--content-inset)) 17px;
 }
 #orderDesktop {
- --preview-bar-height:25px;
+ --preview-bar-height:25px;--target-short:clamp(30px,min(9cqw,12cqh),40px);
  position:relative;isolation:isolate;overflow:hidden;container-type:size;
  width:100%;aspect-ratio:1.55;min-height:min(215px,68%);border-radius:16px;
  background:var(--wall,url("placement-wall.jpg")) center/cover no-repeat;
@@ -48,7 +48,7 @@
  width:var(--long);height:var(--short);
 }
 #orderDesktop [data-edge=top] {top:0;left:50%;transform:translateX(-50%);border-radius:0 0 var(--corner) var(--corner)}
-#orderDesktop [data-edge=bottom] {bottom:0;left:var(--head);border-radius:var(--corner) var(--corner) 0 0}
+#orderDesktop [data-edge=bottom] {bottom:0;left:calc(32 * var(--unit));border-radius:var(--corner) var(--corner) 0 0}
 #orderDesktop :is([data-edge=left],[data-edge=right]) {
  top:50%;transform:translateY(-50%);width:var(--short);height:var(--long);flex-direction:column;
 }
@@ -56,7 +56,7 @@
 #orderDesktop [data-edge=right] {right:0;border-radius:var(--corner) 0 0 var(--corner)}
 #orderDesktop button:is([data-edge=left],[data-edge=right]) span {writing-mode:vertical-rl}
 #orderDesktop button {
- --long:min(164px,50cqw,51cqh);--short:clamp(30px,min(9cqw,12cqh),40px);--corner:11px;
+ --long:min(164px,50cqw,51cqh);--short:var(--target-short);--corner:11px;
  margin:0;padding:0;appearance:none;touch-action:none;cursor:pointer;
  color:white;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;
  background:rgb(32 42 65 / 38%);border:1px solid #ffffffa3;text-shadow:0 1px 4px #1118274d;
@@ -69,10 +69,10 @@
  backdrop-filter:none;-webkit-backdrop-filter:none;
 }
 #orderDock {
- --long:max-content;--short:var(--preview-bar-height);--corner:calc(10 * var(--unit));--crew-units:149;
+ --long:max-content;--short:var(--preview-bar-height);--corner:calc(10 * var(--unit));--crew-units:169;
  z-index:1;cursor:grab;touch-action:none;background:#040405;box-shadow:0 2px 6px #08163240;
 }
-#orderDock:has(.captain-overflow) {--crew-units:177}
+#orderDock:has(.captain-overflow) {--crew-units:193}
 #orderCrew .captain-overflow {--diameter:var(--head);order:-1;pointer-events:none}
 #orderDock:is([data-edge=left],[data-edge=right]) .captain-overflow {order:1}
 #orderCrew {
@@ -80,6 +80,11 @@
  height:var(--short);gap:calc(6 * var(--unit));padding:0 calc(7.5 * var(--unit));
 }
 #orderCrew>div {position:relative;flex:none;width:var(--head);height:var(--head);pointer-events:none}
+#orderDock:is([data-edge=top],[data-edge=bottom]):not(.moving) #orderCrew {
+ --head:calc(30 * var(--unit));gap:calc(2 * var(--unit));padding-inline:calc(5.5 * var(--unit));
+}
+#orderDock:is([data-edge=top],[data-edge=bottom]) #orderCrew .captain-overflow {--diameter:min(var(--head),22 * var(--unit))}
+#orderDock:is([data-edge=top],[data-edge=bottom]):not(.moving) [data-files]::after {right:calc(-1 * var(--unit));bottom:0}
 #orderCrew :is(canvas,img) {display:block;width:100%;height:100%;object-fit:contain}
 #orderDock:not(.moving) [data-files]::after {
  content:attr(data-files);position:absolute;right:calc(-3 * var(--unit));bottom:calc(-4 * var(--unit));
@@ -87,7 +92,7 @@
  background:#fafafa;color:#171818;font-size:calc(9 * var(--unit));font-weight:650;line-height:1;
 }
 #orderIsland {position:relative;display:flex;align-items:center;height:var(--short)}
-#orderIsland::before {content:"";width:1px;height:40%;background:#ffffff50}
+#notch[data-joined] #orderMeter,#orderDock[data-edge=bottom] #orderMeter {padding-left:calc(3.5 * var(--unit))}
 #orderMeter {
  --room:min(153px,100cqw - (var(--crew-units) + 24) * var(--unit) - 8px);
  display:flex;align-items:center;gap:.083em;padding:0 1em 0 .7em;max-width:var(--room);
@@ -102,49 +107,42 @@
  left:calc(50% - var(--preview-notch) / 2);transform:none;border-bottom-left-radius:0;
 }
 #notch:not([data-joined]) #orderDock[data-edge=top]:not(.moving) #orderCrew {
+ --head:min(30 * var(--unit),(50cqw - var(--preview-notch) / 2 - (var(--crew-units) - 150) * var(--unit)) / 5);
  position:absolute;right:calc(100% - .5px);background:inherit;border-bottom-left-radius:var(--corner);
 }
 #notch:not([data-joined]) #orderDock[data-edge=top] #orderIsland {padding-left:var(--preview-notch)}
-#notch:not([data-joined]) #orderDock[data-edge=top] #orderIsland::before {display:none}
 #notch:not([data-joined]) #orderDock[data-edge=top] #orderMeter {
  --room:calc(50cqw - var(--preview-notch) / 2 - var(--reserve,76px));padding-left:1.35em;
 }
-#orderDesktop #orderDock[data-edge=top]:not(.moving) {box-shadow:none}
+#orderDesktop #orderDock:is([data-edge=top],[data-edge=bottom]):not(.moving) {box-shadow:none}
 #orderDock[data-edge=top]:not(.moving) #orderCrew::before,#orderDock[data-edge=top] #orderIsland::after {
  content:"";position:absolute;top:0;width:calc(6 * var(--unit));aspect-ratio:1;
  background:radial-gradient(circle at 0 100%,transparent 62%,#040405 71%);right:100%;
 }
 #orderDock[data-edge=top] #orderIsland::after {left:100%;right:auto;transform:scaleX(-1)}
-/* The counter, separator and cutout belong only to the menu bar. */
-#orderDock:not([data-edge=top]) #orderIsland,#orderDock.moving #orderIsland {display:none}
-#orderDesktop #orderDock:not([data-edge=top],.moving) {
- --head:calc(32 * var(--unit));--short:calc(24 * var(--unit));
+#orderDock:is([data-edge=left],[data-edge=right]) #orderIsland,#orderDock.moving #orderIsland {display:none}
+#orderDesktop #orderDock:is([data-edge=left],[data-edge=right]):not(.moving) {
+ /* Reserve space for five heads and the overflow control between targets. */
+ --side-unit:min(var(--unit),(100cqh - 2 * var(--target-short)) / 352);
+ --short:var(--side-width);
  background:none;border-radius:0;box-shadow:none;overflow:hidden;
 }
-#orderDesktop #orderDock[data-edge=bottom]:not(.moving) {left:calc(22 * var(--unit))}
 #orderDock:is([data-edge=left],[data-edge=right]) #orderCrew {
  flex-direction:column;width:var(--short);height:auto;padding:calc(7.5 * var(--unit)) 0;
 }
-#orderDock:not([data-edge=top],.moving) #orderCrew {gap:0;padding:0}
-#orderDock[data-edge=bottom]:not(.moving) #orderCrew>div {height:var(--short)}
+#orderDock:is([data-edge=left],[data-edge=right]):not(.moving) #orderCrew {gap:0;padding:0}
 #orderDock:is([data-edge=left],[data-edge=right]):not(.moving) #orderCrew>div {width:var(--short)}
-#orderDock:not([data-edge=top],.moving) #orderCrew .captain-overflow {
- --diameter:calc(18 * var(--unit));margin:calc(3 * var(--unit));
+#orderDock:is([data-edge=left],[data-edge=right]):not(.moving) #orderCrew .captain-overflow {
+ --diameter:calc(18 * var(--side-unit));margin-block:calc(7 * var(--side-unit));
 }
-#orderDock:not([data-edge=top],.moving) [data-files]::after {bottom:0;right:0;box-shadow:0 1px 3px #0004}
-#orderDock[data-edge=right]:not(.moving) [data-files]::after {right:auto;left:0}
+#orderDock:is([data-edge=left],[data-edge=right]):not(.moving) [data-files]::after {
+ bottom:var(--side-inset);right:var(--side-inset);box-shadow:0 1px 3px #0004;
+}
+#orderDock[data-edge=right]:not(.moving) [data-files]::after {right:auto;left:var(--side-inset)}
 @container (width < 460px) {
  #orderDesktop #orderDock[data-edge=top] {--preview-notch:clamp(24px,100cqw - 260px,var(--cutout,185) * var(--unit));--reserve:6px}
  #orderDesktop #orderDock[data-edge=top]:has(.captain-overflow) {--preview-notch:clamp(24px,100cqw - 292px,var(--cutout,185) * var(--unit))}
  #orderDesktop:has(#orderDock[data-edge=top]:not(.moving)) .order-bar>* {visibility:hidden}
-}
-@container (width < 296px) {
- #orderDock[data-edge=top] #orderCrew:has(.captain-overflow) {
-  --head:min(calc(22 * var(--unit)),(50cqw - 32px) / 6);gap:2px;padding-inline:3px;
- }
-}
-@container (width < 250px) {
- #orderDock[data-edge=top] #orderCrew {gap:2px;padding-inline:3px}
 }
 #orderDesktop:has(button[data-occupied]:focus-visible) #orderDock {outline:2px solid var(--control-blue);outline-offset:-2px}
 #orderDesktop.dragging :is(button,#orderDock) {cursor:grabbing}
@@ -168,14 +166,16 @@
 }
 #settingsTabs::before {transform:translateX(var(--slide,0%))}
 #skinPanel {
+ --stage-inset:min(10px,calc(var(--content-inset)*.5));
  flex:1;min-height:0;margin-top:12px;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));
+ grid-template-columns:minmax(0,1fr);
 }
 #skinGallery {
  --glass:#e6edf7;--edge:#bdcde1;--light:#ffffff9c;
  --shade:rgb(41 62 99 / 22%);
  --light-x:0;--light-y:0;--glide:440ms cubic-bezier(.2,.68,.27,1);
  position:relative;isolation:isolate;overflow:hidden;min-height:0;
- margin-inline:min(10px,calc(var(--content-inset)*.5));border-radius:17px;
+ grid-area:1/1;margin-inline:var(--stage-inset);border-radius:17px;
  background:radial-gradient(ellipse 85% 118% at 51% 100%,var(--glass) 35%,var(--edge));
 }
 /* The light drifts across a single continuous pane. Only the shadows respond. */
@@ -193,15 +193,26 @@
  transition:filter var(--glide);
 }
 @media(prefers-reduced-motion:reduce){#skinGallery {--glide:0s}}
+#christmasOption {
+ grid-area:1/1;place-self:start end;z-index:1;
+ margin:9px calc(var(--stage-inset) + 9px);padding:5px 6px 5px 11px;
+ display:flex;gap:8px;align-items:center;cursor:pointer;user-select:none;
+ font-size:12px;font-weight:600;line-height:1.35;color:#141b26;
+ border-radius:20px;background:#f6f8fce6;
+ box-shadow:inset 0 .5px 0 #fff9,0 1px 5px #13233720;
+ -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+}
+#christmasOption:has(:focus-visible) {outline:2px solid var(--control-blue);outline-offset:2px}
 @media(prefers-color-scheme:dark){
+ #christmasOption {background:#17191edb;color:white;box-shadow:inset 0 .5px 0 #fff4,0 2px 6px #0003}
  #skinGallery {
   --glass:#3a4a63;--edge:#1c2536;--light:#b6d7ff2d;
   --shade:rgb(4 11 23 / 39%);
  }
 }
 #skinOptions {
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
- width:min(456px,calc(100% - 2 * var(--content-inset)));height:104px;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+ width:min(300px,calc(100% - 2 * var(--content-inset)));height:104px;
  place-self:start center;margin-top:32px;
 }
 #skinOptions label {
@@ -262,12 +273,11 @@
 #preferences #notifyPermission {font-size:12px;color:var(--panel-link)}
 #preferences #notifyPermission:disabled {cursor:default;opacity:.55}
 #preferences button.pref-row:focus-visible {outline-offset:-3px!important}
-.pref-row input {flex:none;appearance:none;cursor:pointer;width:34px;height:20px;border-radius:14px;background:#888893a8;padding:2px;margin:0}
-.pref-row input:checked {background:var(--control-blue)}
+:is(.pref-row,#christmasOption) input {direction:ltr;flex:none;appearance:none;cursor:pointer;width:34px;height:20px;border-radius:14px;background:#888893a8;padding:2px;margin:0}
+:is(.pref-row,#christmasOption) input:checked {background:var(--control-blue)}
 .pref-body[dir=rtl] #openAgents svg {transform:scaleX(-1)}
-.pref-row input {direction:ltr}
-.pref-row input:before {content:"";display:block;width:16px;height:16px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .16s}
-.pref-row input:checked:before {transform:translateX(14px)}
+:is(.pref-row,#christmasOption) input:before {content:"";display:block;width:16px;height:16px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .16s}
+:is(.pref-row,#christmasOption) input:checked:before {transform:translateX(14px)}
 #preferenceStatus {margin:0 4px;font-size:12px;color:var(--menu-muted)}
 @media(prefers-color-scheme:dark){#preferences {--control-blue:#228bfa}}
 @media(max-width:600px){
@@ -281,6 +291,7 @@
  #skinOptions input:checked::before {left:3px;top:3px}
 }
 @media(max-width:420px){
+ #christmasOption {font-size:11px;gap:6px;margin:7px calc(var(--stage-inset) + 7px);padding-inline-start:9px}
  #settingsTabs {margin-top:12px}
  #settingsTabs button {font-size:11px}
  #skinOptions {font-size:11px;line-height:1.2}
@@ -298,4 +309,4 @@
  #skinOptions .skin-sample {height:8vh}
  #skinOptions .skin-sample>* {max-width:8vh;max-height:8vh}
 }
-@media(prefers-reduced-motion:reduce){#openSettings svg,.pref-row input:before {transition:none}}
+@media(prefers-reduced-motion:reduce){#openSettings svg,:is(.pref-row,#christmasOption) input:before {transition:none}}

@@ -3,8 +3,8 @@
  const keys='name settings back skins classic christmas language system agents notifications confirm quiet authorize today input output hourly models peak'.split(' ');
  const rows={
   en:'English|Settings|Back|Captain skins|Classic|Christmas|Language|System default|Agent connections|Notifications|Confirmation requests|Quiet task updates|Allow system notifications|Today|Input|Output|Tokens by hour|By model|Peak',
-  'zh-Hans':'简体中文|设置|返回|小队长皮肤|经典人像|圣诞人像|语言|跟随系统|智能体接入|通知|需要确认时提醒我|任务状态变化时显示小圆点|允许系统通知|今天|输入|输出|分时用量|模型占比|峰值',
-  'zh-Hant':'繁體中文|設定|返回|小隊長造型|經典人像|聖誕人像|語言|跟隨系統|連接智慧代理|通知|需要確認時提醒我|任務狀態變更時顯示小圓點|允許系統通知|今天|輸入|輸出|分時用量|模型佔比|峰值',
+  'zh-Hans':'简体中文|设置|返回|小队长皮肤|经典人像|圣诞版|语言|跟随系统|智能体接入|通知|需要确认时提醒我|任务状态变化时显示小圆点|允许系统通知|今天|输入|输出|分时用量|模型占比|峰值',
+  'zh-Hant':'繁體中文|設定|返回|小隊長造型|經典人像|聖誕版|語言|跟隨系統|連接智慧代理|通知|需要確認時提醒我|任務狀態變更時顯示小圓點|允許系統通知|今天|輸入|輸出|分時用量|模型佔比|峰值',
   ja:'日本語|設定|戻る|キャプテンのスキン|クラシック|クリスマス|言語|システムに従う|エージェント接続|通知|確認が必要なときに通知|状態が変わったらドットを表示|システム通知を許可|今日|入力|出力|時間別の使用量|モデル別|ピーク',
   ko:'한국어|설정|뒤로|대장 스킨|클래식|크리스마스|언어|시스템 기본값|에이전트 연결|알림|확인 요청 알림|상태 변경 시 점 표시|시스템 알림 허용|오늘|입력|출력|시간별 사용량|모델별|최고',
   fr:'Français|Réglages|Retour|Apparence des capitaines|Classique|Noël|Langue|Langue du système|Agents connectés|Notifications|Demandes de confirmation|Point discret en cas de changement|Autoriser les notifications système|Aujourd’hui|Entrée|Sortie|Utilisation horaire|Par modèle|Pic',
@@ -17,7 +17,7 @@
   uk:'Українська|Налаштування|Назад|Образи капітанів|Класика|Різдво|Мова|Як у системі|Підключення агентів|Сповіщення|Запити на підтвердження|Крапка при зміні стану|Дозволити системні сповіщення|Сьогодні|Ввід|Вивід|За годинами|За моделями|Пік',
   pl:'Polski|Ustawienia|Wstecz|Wygląd kapitanów|Klasyczny|Świąteczny|Język|Systemowy|Połączenia agentów|Powiadomienia|Prośby o potwierdzenie|Kropka przy zmianie stanu|Zezwól na powiadomienia systemowe|Dzisiaj|Wejście|Wyjście|Według godzin|Według modeli|Szczyt',
   tr:'Türkçe|Ayarlar|Geri|Kaptan görünümleri|Klasik|Noel|Dil|Sistem dili|Aracı bağlantıları|Bildirimler|Onay istekleri|Durum değişiminde nokta göster|Sistem bildirimlerine izin ver|Bugün|Giriş|Çıkış|Saatlik kullanım|Modele göre|Zirve',
-  ar:'العربية|الإعدادات|رجوع|مظهر القادة|كلاسيكي|الميلاد|اللغة|لغة النظام|ربط الوكلاء|الإشعارات|طلبات التأكيد|نقطة عند تغيّر الحالة|السماح بإشعارات النظام|اليوم|الإدخال|الإخراج|الاستخدام بالساعة|حسب النموذج|الذروة',
+  ar:'العربية|الإعدادات|رجوع|مظهر القادة|كلاسيكي|عيد الميلاد|اللغة|لغة النظام|ربط الوكلاء|الإشعارات|طلبات التأكيد|نقطة عند تغيّر الحالة|السماح بإشعارات النظام|اليوم|الإدخال|الإخراج|الاستخدام بالساعة|حسب النموذج|الذروة',
   he:'עברית|הגדרות|חזרה|מראה הקפטנים|קלאסי|חג המולד|שפה|שפת המערכת|חיבור סוכנים|התראות|בקשות אישור|נקודה בעת שינוי מצב|אישור התראות מערכת|היום|קלט|פלט|שימוש לפי שעה|לפי מודל|שיא',
   fa:'فارسی|تنظیمات|بازگشت|ظاهر کاپیتان‌ها|کلاسیک|کریسمس|زبان|زبان سیستم|اتصال عامل‌ها|اعلان‌ها|درخواست‌های تأیید|نقطه هنگام تغییر وضعیت|اجازهٔ اعلان‌های سیستم|امروز|ورودی|خروجی|مصرف ساعتی|بر اساس مدل|اوج',
   hi:'हिन्दी|सेटिंग्स|वापस|कप्तान की स्किन|क्लासिक|क्रिसमस|भाषा|सिस्टम की भाषा|एजेंट कनेक्शन|सूचनाएँ|पुष्टि के अनुरोध|स्थिति बदलने पर बिंदु दिखाएँ|सिस्टम सूचनाओं की अनुमति दें|आज|इनपुट|आउटपुट|प्रति घंटा उपयोग|मॉडल के अनुसार|अधिकतम',
@@ -92,7 +92,7 @@
  const home={
   en:['Home','Task list','Usage details'],
   'zh-Hans':['首页','任务列表','用量详情'],
-  'zh-Hant':['首頁','任務清單','用量詳情'],
+  'zh-Hant':['首頁','任務列表','用量詳情'],
   ja:['ホーム','タスク一覧','使用量の詳細'],
   ko:['홈','작업 목록','사용량 세부 정보'],
   fr:['Accueil','Liste des tâches','Détail de l’utilisation'],
@@ -124,6 +124,45 @@
   ro:['Acasă','Lista de sarcini','Detalii de utilizare'],
   hu:['Kezdőlap','Feladatlista','Használati adatok']
  };
+ const history={
+  en:'Completed|Stopped|Ended|Inactive|No tasks yet',
+  'zh-Hans':'已完成|已中止|已结束|暂无活动|暂无任务',
+  'zh-Hant':'已完成|已中止|已結束|暫無活動|暫無任務',
+  ja:'完了|中止|終了|非アクティブ|タスクはありません',
+  ko:'완료됨|중단됨|종료됨|비활성|작업이 없습니다',
+  fr:'Terminées|Interrompue|Finie|Inactive|Aucune tâche',
+  de:'Abgeschlossen|Abgebrochen|Beendet|Inaktiv|Keine Aufgaben',
+  es:'Completadas|Interrumpida|Finalizada|Inactiva|No hay tareas',
+  'pt-BR':'Concluídas|Interrompida|Encerrada|Inativa|Nenhuma tarefa',
+  it:'Completate|Interrotta|Terminata|Inattiva|Nessuna attività',
+  nl:'Voltooid|Gestopt|Beëindigd|Inactief|Geen taken',
+  ru:'Выполненные|Прервана|Завершена|Неактивна|Нет задач',
+  uk:'Виконано|Перервано|Завершено|Неактивне|Немає завдань',
+  pl:'Ukończone|Przerwane|Zakończone|Nieaktywne|Brak zadań',
+  tr:'Tamamlandı|Durduruldu|Sona erdi|Etkin değil|Henüz görev yok',
+  ar:'مكتملة|متوقفة|منتهية|غير نشطة|لا توجد مهام',
+  he:'הושלמו|הופסקה|הסתיימה|לא פעילה|אין משימות',
+  fa:'تکمیل شد|متوقف شد|پایان یافت|غیرفعال|کاری وجود ندارد',
+  hi:'पूरे हुए|रोका गया|समाप्त|निष्क्रिय|कोई कार्य नहीं',
+  bn:'সম্পন্ন|থামানো হয়েছে|শেষ হয়েছে|নিষ্ক্রিয়|কোনো কাজ নেই',
+  id:'Selesai|Dihentikan|Berakhir|Tidak aktif|Belum ada tugas',
+  vi:'Hoàn tất|Đã dừng|Đã kết thúc|Không hoạt động|Chưa có tác vụ',
+  th:'เสร็จแล้ว|หยุดแล้ว|สิ้นสุดแล้ว|ไม่เคลื่อนไหว|ยังไม่มีงาน',
+  ms:'Selesai|Dihentikan|Tamat|Tidak aktif|Tiada tugas',
+  fil:'Nakumpleto|Inihinto|Natapos|Di-aktibo|Wala pang gawain',
+  sv:'Klara|Avbruten|Avslutad|Inaktiv|Inga uppgifter',
+  da:'Fuldførte|Afbrudt|Afsluttet|Inaktiv|Ingen opgaver',
+  nb:'Fullførte|Avbrutt|Avsluttet|Inaktiv|Ingen oppgaver',
+  fi:'Valmiit|Keskeytetty|Päättynyt|Ei aktiivinen|Ei tehtäviä',
+  cs:'Dokončeno|Přerušeno|Ukončeno|Neaktivní|Žádné úlohy',
+  el:'Ολοκληρωμένες|Διακόπηκε|Έληξε|Ανενεργή|Δεν υπάρχουν εργασίες',
+  ro:'Finalizate|Oprită|Încheiată|Inactivă|Nicio sarcină',
+  hu:'Elkészült feladatok|Megszakítva|Véget ért|Inaktív|Nincsenek feladatok'
+ };
+ for(const [code,words] of Object.entries(history)){
+  const [completed,cancelled,ended,inactive,noTasks]=words.split('|');
+  Object.assign(window.TodaI18n.preferences[code],{completed,cancelled,ended,inactive,noTasks});
+ }
  for(const [code,[label,taskList,usageDetails]] of Object.entries(home))
   Object.assign(window.TodaI18n.preferences[code],{home:label,taskList,usageDetails});
 })();
@@ -211,39 +250,39 @@
 // Read-only disclosure for the existing per-agent progress permission.
 (() => {
  const notices={
-  en:'Opening a chat with progress enabled sends plan steps to the summary service. Charges may apply.',
-  'zh-Hans':'开启聊天进度后，打开私聊会将计划步骤发给摘要服务，可能产生费用。',
-  'zh-Hant':'啟用聊天進度後，開啟私聊會將計畫步驟傳送給摘要服務，可能產生費用。',
-  ja:'進捗共有を許可したチャットを開くと、計画の手順が要約サービスに送信されます。料金が発生する場合があります。',
-  ko:'진행 상황 공유를 허용한 채팅을 열면 계획 단계가 요약 서비스로 전송됩니다. 요금이 발생할 수 있습니다.',
-  fr:'Ouvrir une discussion avec suivi de la progression envoie les étapes du plan au service de résumé. Des frais peuvent s’appliquer.',
-  de:'Beim Öffnen eines Chats mit aktivierter Fortschrittsanzeige werden die Planschritte zur Zusammenfassung an einen Dienst gesendet. Es können Kosten entstehen.',
-  es:'Al abrir un chat con el seguimiento activo, se envían los pasos del plan al servicio de resúmenes. Puede haber cargos.',
-  'pt-BR':'Ao abrir uma conversa com o acompanhamento ativo, as etapas do plano são enviadas ao serviço de resumo. Pode haver cobrança.',
-  it:'Quando apri una chat con il monitoraggio attivo, i passaggi del piano vengono inviati al servizio di riepilogo. Potrebbero esserci costi.',
-  nl:'Als je een chat met voortgangsupdates opent, worden de stappen van het plan naar de samenvattingsdienst gestuurd. Dit kan kosten met zich meebrengen.',
-  ru:'При открытии чата с отслеживанием прогресса этапы плана отправляются в сервис составления сводок. Возможна плата.',
-  uk:'Коли ви відкриваєте чат із відстеженням прогресу, кроки плану надсилаються до служби підсумків. Можлива оплата.',
-  pl:'Otwarcie czatu z włączonym śledzeniem postępu wysyła kroki planu do usługi podsumowań. Mogą obowiązywać opłaty.',
-  tr:'İlerleme takibi açık bir sohbeti açtığınızda plan adımları özetleme hizmetine gönderilir. Ücret alınabilir.',
-  ar:'عند فتح محادثة مع تفعيل تتبع التقدم، تُرسل خطوات الخطة إلى خدمة التلخيص. قد تُطبّق رسوم.',
-  he:'בפתיחת שיחה שבה מופעל מעקב התקדמות, שלבי התוכנית נשלחים לשירות הסיכום. ייתכן חיוב.',
-  fa:'با باز کردن گفت‌وگویی که پیگیری پیشرفت در آن فعال است، مراحل برنامه به سرویس خلاصه‌سازی ارسال می‌شود. ممکن است هزینه داشته باشد.',
-  hi:'प्रगति ट्रैकिंग वाली चैट खोलने पर योजना के चरण सारांश सेवा को भेजे जाते हैं। शुल्क लग सकता है।',
-  bn:'অগ্রগতি ট্র্যাকিং চালু থাকা চ্যাট খুললে পরিকল্পনার ধাপগুলো সারাংশ তৈরির পরিষেবায় পাঠানো হয়। খরচ হতে পারে।',
-  id:'Saat Anda membuka obrolan dengan pelacakan progres aktif, langkah rencana dikirim ke layanan ringkasan. Biaya mungkin berlaku.',
-  vi:'Khi bạn mở cuộc trò chuyện đã bật theo dõi tiến độ, các bước trong kế hoạch sẽ được gửi đến dịch vụ tóm tắt. Có thể phát sinh phí.',
-  th:'เมื่อเปิดแชตที่เปิดใช้การติดตามความคืบหน้า ขั้นตอนในแผนจะถูกส่งไปยังบริการสรุป อาจมีค่าใช้จ่าย',
-  ms:'Apabila anda membuka sembang dengan penjejakan kemajuan aktif, langkah pelan dihantar kepada perkhidmatan ringkasan. Caj mungkin dikenakan.',
-  fil:'Kapag binuksan mo ang chat na may pagsubaybay sa pag-usad, ipapadala ang mga hakbang ng plano sa serbisyo ng pagbubuod. Maaaring may bayad.',
-  sv:'När du öppnar en chatt med förloppsuppföljning skickas planstegen till sammanfattningstjänsten. Avgifter kan tillkomma.',
-  da:'Når du åbner en chat med aktiv statusopfølgning, sendes planens trin til opsummeringstjenesten. Det kan koste penge.',
-  nb:'Når du åpner en chat med fremdriftssporing, sendes trinnene i planen til oppsummeringstjenesten. Det kan koste penger.',
-  fi:'Kun avaat keskustelun, jossa edistymisen seuranta on käytössä, suunnitelman vaiheet lähetetään yhteenvetopalveluun. Tästä voi tulla kuluja.',
-  cs:'Když otevřete chat se sledováním postupu, kroky plánu se odešlou službě pro tvorbu souhrnů. Mohou být účtovány poplatky.',
-  el:'Όταν ανοίγετε συνομιλία με ενεργή παρακολούθηση προόδου, τα βήματα του σχεδίου στέλνονται στην υπηρεσία σύνοψης. Ενδέχεται να χρεωθείτε.',
-  ro:'Când deschizi o conversație cu urmărirea progresului activată, pașii planului sunt trimiși serviciului de rezumare. Se pot aplica taxe.',
-  hu:'A folyamatkövetést használó csevegés megnyitásakor a terv lépései az összefoglaló szolgáltatáshoz kerülnek. Ez díjköteles lehet.'
+  en:'Opening a chat with progress enabled sends plan steps or action labels to the summary service. Charges may apply.',
+  'zh-Hans':'开启聊天进度后，打开私聊会将计划步骤或动作标签发给摘要服务，可能产生费用。',
+  'zh-Hant':'啟用聊天進度後，開啟私聊會將計畫步驟或動作標籤傳送給摘要服務，可能產生費用。',
+  ja:'進捗共有を許可したチャットを開くと、計画の手順や操作ラベルが要約サービスに送信されます。料金が発生する場合があります。',
+  ko:'진행 상황 공유를 허용한 채팅을 열면 계획 단계 또는 작업 이름이 요약 서비스로 전송됩니다. 요금이 발생할 수 있습니다.',
+  fr:'Ouvrir une discussion avec suivi de la progression envoie les étapes du plan ou les libellés des actions au service de résumé. Des frais peuvent s’appliquer.',
+  de:'Beim Öffnen eines Chats mit aktivierter Fortschrittsanzeige werden die Planschritte oder Aktionsbezeichnungen zur Zusammenfassung an einen Dienst gesendet. Es können Kosten entstehen.',
+  es:'Al abrir un chat con el seguimiento activo, se envían los pasos del plan o las etiquetas de acción al servicio de resúmenes. Puede haber cargos.',
+  'pt-BR':'Ao abrir uma conversa com o acompanhamento ativo, as etapas do plano ou os nomes das ações são enviadas ao serviço de resumo. Pode haver cobrança.',
+  it:'Quando apri una chat con il monitoraggio attivo, i passaggi del piano o i nomi delle azioni vengono inviati al servizio di riepilogo. Potrebbero esserci costi.',
+  nl:'Als je een chat met voortgangsupdates opent, worden de stappen van het plan of de actielabels naar de samenvattingsdienst gestuurd. Dit kan kosten met zich meebrengen.',
+  ru:'При открытии чата с отслеживанием прогресса этапы плана или названия действий отправляются в сервис составления сводок. Возможна плата.',
+  uk:'Коли ви відкриваєте чат із відстеженням прогресу, кроки плану або назви дій надсилаються до служби підсумків. Можлива оплата.',
+  pl:'Otwarcie czatu z włączonym śledzeniem postępu wysyła kroki planu lub nazwy działań do usługi podsumowań. Mogą obowiązywać opłaty.',
+  tr:'İlerleme takibi açık bir sohbeti açtığınızda plan adımları veya eylem etiketleri özetleme hizmetine gönderilir. Ücret alınabilir.',
+  ar:'عند فتح محادثة مع تفعيل تتبع التقدم، تُرسل خطوات الخطة أو تسميات الإجراءات إلى خدمة التلخيص. قد تُطبّق رسوم.',
+  he:'בפתיחת שיחה שבה מופעל מעקב התקדמות, שלבי התוכנית או שמות הפעולות נשלחים לשירות הסיכום. ייתכן חיוב.',
+  fa:'با باز کردن گفت‌وگویی که پیگیری پیشرفت در آن فعال است، مراحل برنامه یا نام اقدامات به سرویس خلاصه‌سازی ارسال می‌شود. ممکن است هزینه داشته باشد.',
+  hi:'प्रगति ट्रैकिंग वाली चैट खोलने पर योजना के चरण या कार्रवाई के नाम सारांश सेवा को भेजे जाते हैं। शुल्क लग सकता है।',
+  bn:'অগ্রগতি ট্র্যাকিং চালু থাকা চ্যাট খুললে পরিকল্পনার ধাপ বা কাজের নাম সারাংশ তৈরির পরিষেবায় পাঠানো হয়। খরচ হতে পারে।',
+  id:'Saat Anda membuka obrolan dengan pelacakan progres aktif, langkah rencana atau label tindakan dikirim ke layanan ringkasan. Biaya mungkin berlaku.',
+  vi:'Khi bạn mở cuộc trò chuyện đã bật theo dõi tiến độ, các bước trong kế hoạch hoặc nhãn hành động sẽ được gửi đến dịch vụ tóm tắt. Có thể phát sinh phí.',
+  th:'เมื่อเปิดแชตที่เปิดใช้การติดตามความคืบหน้า ขั้นตอนในแผนหรือชื่อการดำเนินการจะถูกส่งไปยังบริการสรุป อาจมีค่าใช้จ่าย',
+  ms:'Apabila anda membuka sembang dengan penjejakan kemajuan aktif, langkah pelan atau label tindakan dihantar kepada perkhidmatan ringkasan. Caj mungkin dikenakan.',
+  fil:'Kapag binuksan mo ang chat na may pagsubaybay sa pag-usad, ipapadala ang mga hakbang ng plano o mga pangalan ng pagkilos sa serbisyo ng pagbubuod. Maaaring may bayad.',
+  sv:'När du öppnar en chatt med förloppsuppföljning skickas planstegen eller åtgärdsnamnen till sammanfattningstjänsten. Avgifter kan tillkomma.',
+  da:'Når du åbner en chat med aktiv statusopfølgning, sendes planens trin eller handlingsnavne til opsummeringstjenesten. Det kan koste penge.',
+  nb:'Når du åpner en chat med fremdriftssporing, sendes trinnene i planen eller handlingsnavn til oppsummeringstjenesten. Det kan koste penger.',
+  fi:'Kun avaat keskustelun, jossa edistymisen seuranta on käytössä, suunnitelman vaiheet tai toimintojen nimet lähetetään yhteenvetopalveluun. Tästä voi tulla kuluja.',
+  cs:'Když otevřete chat se sledováním postupu, kroky plánu nebo názvy akcí se odešlou službě pro tvorbu souhrnů. Mohou být účtovány poplatky.',
+  el:'Όταν ανοίγετε συνομιλία με ενεργή παρακολούθηση προόδου, τα βήματα του σχεδίου ή οι ονομασίες των ενεργειών στέλνονται στην υπηρεσία σύνοψης. Ενδέχεται να χρεωθείτε.',
+  ro:'Când deschizi o conversație cu urmărirea progresului activată, pașii planului sau denumirile acțiunilor se trimit serviciului de rezumare. Se pot aplica taxe.',
+  hu:'A folyamatkövetést használó csevegés megnyitásakor a terv lépései vagy a műveletek nevei az összefoglaló szolgáltatáshoz kerülnek. Ez díjköteles lehet.'
  };
  window.TodaPlanNotice=()=>notices[window.TodaI18n.locale]||notices.en;
 })();
@@ -286,4 +325,129 @@
   hu:['Vázlat másolása','Elküldtem','Válasz mentése']
  };
  window.TodaHandoffLabels=()=>labels[window.TodaI18n.locale]||labels.en;
+})();
+
+// Codex operator controls, including a separate acknowledgement for deferred delivery.
+(() => {
+ const copy={
+  en:'Two-way chat|Send to the original thread’s queue|Queued · Waiting for Codex|Live chat|Connection unavailable',
+  'zh-Hans':'双向对话|发送至原会话队列，等待执行|已排队，等待 Codex 处理|已连接原会话|当前无法连接原会话',
+  'zh-Hant':'雙向對話|傳送至原對話佇列，等候執行|已排入佇列，等候 Codex 處理|已連接原對話|目前無法連接原對話',
+  ja:'双方向チャット|元の会話のキューに送信|追加済み · Codex の処理待ち|元の会話に接続中|現在接続できません',
+  ko:'양방향 채팅|기존 대화의 대기열로 전송|추가됨 · Codex 처리 대기 중|기존 대화에 연결됨|연결할 수 없음',
+  fr:'Chat bidirectionnel|Envoyer dans la file du fil initial|En file · En attente de Codex|Conversation en direct|Connexion indisponible',
+  de:'Zwei-Wege-Chat|In die Warteschlange des ursprünglichen Chats senden|Eingereiht · Warte auf Codex|Live-Chat|Verbindung nicht verfügbar',
+  es:'Chat bidireccional|Enviar a la cola del chat original|En cola · Esperando a Codex|Chat en directo|Conexión no disponible',
+  'pt-BR':'Chat bidirecional|Enviar à fila da conversa original|Na fila · Aguardando o Codex|Chat ao vivo|Conexão indisponível',
+  it:'Chat bidirezionale|Invia alla coda della chat originale|In coda · In attesa di Codex|Chat in diretta|Connessione non disponibile',
+  nl:'Tweerichtingschat|Naar de wachtrij van de oorspronkelijke chat sturen|In de wachtrij · Wachten op Codex|Livechat|Geen verbinding',
+  ru:'Двусторонний чат|Отправить в очередь исходного чата|В очереди · Ждём Codex|Чат подключён|Нет подключения',
+  uk:'Двосторонній чат|Надіслати в чергу початкового чату|У черзі · Очікуємо на Codex|Чат підключено|Немає з’єднання',
+  pl:'Czat dwukierunkowy|Wyślij do kolejki pierwotnej rozmowy|W kolejce · Oczekiwanie na Codex|Czat na żywo|Brak połączenia',
+  tr:'İki yönlü sohbet|Asıl sohbetin kuyruğuna gönder|Sırada · Codex bekleniyor|Canlı sohbet|Bağlantı yok',
+  ar:'محادثة ثنائية الاتجاه|إرسال إلى قائمة انتظار المحادثة الأصلية|في القائمة · بانتظار Codex|محادثة مباشرة|الاتصال غير متاح',
+  he:'צ׳אט דו־כיווני|שליחה לתור של השיחה המקורית|בתור · בהמתנה ל־Codex|צ׳אט חי|אין חיבור',
+  fa:'گفتگوی دوطرفه|ارسال به صف گفتگوی اصلی|در صف · منتظر Codex|گفتگوی زنده|اتصال در دسترس نیست',
+  hi:'दोतरफ़ा चैट|मूल चैट की कतार में भेजें|कतार में · Codex की प्रतीक्षा है|लाइव चैट|कनेक्शन उपलब्ध नहीं है',
+  bn:'দ্বিমুখী চ্যাট|মূল চ্যাটের সারিতে পাঠান|সারিতে আছে · Codex-এর অপেক্ষায়|লাইভ চ্যাট|সংযোগ নেই',
+  id:'Obrolan dua arah|Kirim ke antrean obrolan awal|Dalam antrean · Menunggu Codex|Obrolan langsung|Koneksi tidak tersedia',
+  vi:'Trò chuyện hai chiều|Gửi vào hàng đợi của cuộc trò chuyện gốc|Đã xếp hàng · Chờ Codex|Trò chuyện trực tiếp|Không thể kết nối',
+  th:'แชตสองทาง|ส่งไปยังคิวของแชตเดิม|เข้าคิวแล้ว · รอ Codex|แชตสด|เชื่อมต่อไม่ได้',
+  ms:'Sembang dua hala|Hantar ke baris gilir sembang asal|Dalam giliran · Menunggu Codex|Sembang langsung|Tiada sambungan',
+  fil:'Dalawahang chat|Ipadala sa pila ng orihinal na chat|Nakapila · Hinihintay ang Codex|Live na chat|Hindi makakonekta',
+  sv:'Tvåvägschatt|Skicka till den ursprungliga chattens kö|I kö · Väntar på Codex|Livechatt|Anslutning saknas',
+  da:'Tovejssamtale|Send til den oprindelige chats kø|I kø · Venter på Codex|Livechat|Ingen forbindelse',
+  nb:'Toveischat|Send til køen i den opprinnelige samtalen|I kø · Venter på Codex|Direktechat|Ingen forbindelse',
+  fi:'Kaksisuuntainen chat|Lähetä alkuperäisen keskustelun jonoon|Jonossa · Odotetaan Codexia|Livechat|Ei yhteyttä',
+  cs:'Obousměrný chat|Odeslat do fronty původního chatu|Ve frontě · Čeká se na Codex|Živý chat|Připojení není dostupné',
+  el:'Αμφίδρομη συνομιλία|Αποστολή στην ουρά της αρχικής συνομιλίας|Στην ουρά · Αναμονή για το Codex|Ζωντανή συνομιλία|Χωρίς σύνδεση',
+  ro:'Chat bidirecțional|Trimite în coada conversației inițiale|În coadă · Se așteaptă Codex|Chat în direct|Conexiune indisponibilă',
+  hu:'Kétirányú csevegés|Küldés az eredeti beszélgetés várólistájára|Sorban áll · Várakozás a Codexre|Élő csevegés|Nincs kapcsolat'
+ };
+ window.TodaCodexCopy=()=>(copy[window.TodaI18n.locale]||copy.en).split('|');
+})();
+
+// Older installations can have a subset of an agent’s grants.
+(() => {
+ const access={
+  en:'Partial · Enable all|Enabling an agent grants all access listed below its name. Sending instructions to Codex can start work.',
+  'zh-Hans':'部分接入 · 点按全开|开启后将接收所列数据。向 Codex 发送指令可能启动任务。',
+  'zh-Hant':'部分接入 · 點按全開|開啟後將接收所列資料。傳送指令給 Codex 可能啟動任務。',
+  ja:'一部のみ · すべて許可|オンにすると、名前の下に表示されたすべての権限が付与されます。Codex に指示を送るとタスクが開始される場合があります。',
+  ko:'일부 허용 · 모두 허용|스위치를 켜면 이름 아래에 표시된 모든 권한을 허용합니다. Codex에 지시를 보내면 작업이 시작될 수 있습니다.',
+  fr:'Partiel · Tout activer|Activer un agent accorde tous les accès indiqués sous son nom. Envoyer une instruction à Codex peut lancer une tâche.',
+  de:'Teilweise · Alles erlauben|Der Schalter gewährt alle unter dem Namen aufgeführten Zugriffe. Anweisungen an Codex können Aufgaben starten.',
+  es:'Parcial · Activar todo|Al activar un agente se conceden todos los permisos indicados bajo su nombre. Las instrucciones a Codex pueden iniciar tareas.',
+  'pt-BR':'Parcial · Ativar tudo|Ativar um agente concede todas as permissões abaixo do nome dele. Instruções para o Codex podem iniciar tarefas.',
+  it:'Parziale · Attiva tutto|Attivando un agente concedi tutti i permessi indicati sotto il nome. Le istruzioni inviate a Codex possono avviare attività.',
+  nl:'Deels · Alles toestaan|Een ingeschakelde agent krijgt alle rechten die onder de naam staan. Opdrachten aan Codex kunnen taken starten.',
+  ru:'Частично · Разрешить всё|При включении агента выдаются все разрешения под его именем. Команда для Codex может запустить задачу.',
+  uk:'Частково · Дозволити все|Після ввімкнення агента надаються всі дозволи під його назвою. Команда для Codex може запустити завдання.',
+  pl:'Częściowo · Włącz wszystko|Włączenie agenta przyznaje wszystkie uprawnienia wymienione pod nazwą. Polecenia dla Codex mogą uruchamiać zadania.',
+  tr:'Kısmi · Tümünü aç|Aracıyı açmak, adının altında listelenen tüm izinleri verir. Codex’e gönderilen talimatlar görev başlatabilir.',
+  ar:'جزئي · تفعيل الكل|يؤدي تفعيل الوكيل إلى منح كل الأذونات المدرجة تحت اسمه. قد تبدأ مهمة عند إرسال تعليمات إلى Codex.',
+  he:'חלקי · הפעלת הכול|הפעלת סוכן מעניקה את כל ההרשאות שמתחת לשמו. שליחת הוראות ל־Codex עשויה להתחיל משימה.',
+  fa:'جزئی · فعال کردن همه|با فعال کردن عامل، همهٔ مجوزهای زیر نام آن داده می‌شوند. ارسال دستور به Codex ممکن است کاری را آغاز کند.',
+  hi:'आंशिक · सभी चालू करें|एजेंट चालू करने पर उसके नाम के नीचे दी गई सभी अनुमतियाँ मिलती हैं। Codex को निर्देश भेजने पर काम शुरू हो सकता है।',
+  bn:'আংশিক · সব চালু করুন|এজেন্ট চালু করলে তার নামের নিচের সব অনুমতি দেওয়া হয়। Codex-কে নির্দেশ পাঠালে কাজ শুরু হতে পারে।',
+  id:'Sebagian · Aktifkan semua|Mengaktifkan agen memberikan semua izin di bawah namanya. Instruksi ke Codex dapat memulai tugas.',
+  vi:'Một phần · Bật tất cả|Bật tác nhân sẽ cấp mọi quyền bên dưới tên tác nhân. Gửi chỉ dẫn đến Codex có thể bắt đầu tác vụ.',
+  th:'บางส่วน · เปิดทั้งหมด|การเปิดเอเจนต์จะให้สิทธิ์ทั้งหมดที่แสดงใต้ชื่อ การส่งคำสั่งไปยัง Codex อาจเริ่มงานได้',
+  ms:'Sebahagian · Aktifkan semua|Mengaktifkan ejen memberikan semua kebenaran di bawah namanya. Arahan kepada Codex boleh memulakan tugas.',
+  fil:'Bahagya · Payagan lahat|Kapag binuksan ang agent, ibibigay ang lahat ng pahintulot sa ilalim ng pangalan nito. Maaaring magsimula ng gawain ang utos sa Codex.',
+  sv:'Delvis · Tillåt allt|När du aktiverar en agent ges alla behörigheter under namnet. Instruktioner till Codex kan starta en uppgift.',
+  da:'Delvis · Tillad alt|En aktiveret agent får alle tilladelser under navnet. Instruktioner til Codex kan starte opgaver.',
+  nb:'Delvis · Tillat alt|Når du aktiverer en agent, gis alle tillatelsene under navnet. Instruksjoner til Codex kan starte oppgaver.',
+  fi:'Osittain · Salli kaikki|Kun otat agentin käyttöön, sille annetaan kaikki nimen alla luetellut oikeudet. Codexille lähetetty ohje voi käynnistää tehtävän.',
+  cs:'Částečně · Povolit vše|Zapnutím agenta udělíte všechna oprávnění uvedená pod názvem. Pokyny odeslané do Codexu mohou spustit úlohu.',
+  el:'Μερική · Ενεργοποίηση όλων|Η ενεργοποίηση παραχωρεί όλες τις άδειες κάτω από το όνομα του πράκτορα. Οι οδηγίες προς το Codex μπορεί να ξεκινήσουν εργασίες.',
+  ro:'Parțial · Activează tot|Activarea unui agent acordă toate permisiunile de sub numele său. Instrucțiunile trimise către Codex pot porni o sarcină.',
+  hu:'Részleges · Összes engedély|Az ügynök bekapcsolásakor a neve alatti összes engedélyt megadod. A Codexnek küldött utasítások feladatokat indíthatnak.'
+ };
+ window.TodaConnectionCopy=()=>(access[window.TodaI18n.locale]||access.en).split('|');
+})();
+
+// A discovered session may need to finish a native turn before Toda can resume it.
+(() => {
+ const text={
+  en:'Send to original chat|Send after this turn|Delivery unconfirmed · Check CLI login and session',
+  'zh-Hans':'发送至原会话|当前轮次结束后发送|未确认送达，请检查 CLI 登录和会话',
+  'zh-Hant':'傳送至原對話|本輪結束後傳送|未確認送達，請檢查 CLI 登入和對話',
+  ja:'元の会話に送信|このターンの終了後に送信|配信未確認 · CLI のログインとセッションを確認',
+  ko:'기존 대화로 보내기|이번 턴 후에 보내기|전송 미확인 · CLI 로그인 및 세션 확인',
+  fr:'Envoyer au chat initial|Envoyer après ce tour|Envoi non confirmé · Vérifiez la connexion CLI et la session',
+  de:'An ursprünglichen Chat senden|Nach dieser Runde senden|Zustellung unbestätigt · CLI-Anmeldung und Sitzung prüfen',
+  es:'Enviar al chat original|Enviar tras este turno|Envío sin confirmar · Revisa el acceso a la CLI y la sesión',
+  'pt-BR':'Enviar ao chat original|Enviar após este turno|Envio não confirmado · Confira o login da CLI e a sessão',
+  it:'Invia alla chat originale|Invia dopo questo turno|Invio non confermato · Verifica accesso CLI e sessione',
+  nl:'Naar oorspronkelijke chat sturen|Na deze beurt sturen|Bezorging onbevestigd · Controleer CLI-login en sessie',
+  ru:'В исходный чат|Отправить после этого шага|Доставка не подтверждена · Проверьте вход в CLI и сеанс',
+  uk:'У початковий чат|Надіслати після цього кроку|Доставку не підтверджено · Перевірте вхід у CLI та сеанс',
+  pl:'Wyślij do pierwotnego czatu|Wyślij po tej turze|Brak potwierdzenia · Sprawdź logowanie do CLI i sesję',
+  tr:'İlk sohbete gönder|Bu turdan sonra gönder|Teslimat doğrulanmadı · CLI girişini ve oturumu denetleyin',
+  ar:'إرسال إلى المحادثة الأصلية|إرسال بعد هذه الجولة|لم يتأكد التسليم · تحقق من تسجيل الدخول إلى CLI والجلسة',
+  he:'שליחה לשיחה המקורית|שליחה בסיום הסבב|המסירה לא אושרה · יש לבדוק את הכניסה ל־CLI ואת ההפעלה',
+  fa:'ارسال به گفتگوی اصلی|ارسال پس از این نوبت|تحویل تأیید نشد · ورود به CLI و نشست را بررسی کنید',
+  hi:'मूल चैट में भेजें|इस चरण के बाद भेजें|डिलीवरी की पुष्टि नहीं हुई · CLI लॉगिन और सत्र जाँचें',
+  bn:'মূল চ্যাটে পাঠান|এই ধাপের পরে পাঠান|ডেলিভারি নিশ্চিত হয়নি · CLI লগইন ও সেশন দেখুন',
+  id:'Kirim ke obrolan asli|Kirim setelah giliran ini|Pengiriman belum dikonfirmasi · Periksa login CLI dan sesi',
+  vi:'Gửi vào cuộc trò chuyện gốc|Gửi sau lượt này|Chưa xác nhận gửi · Kiểm tra đăng nhập CLI và phiên',
+  th:'ส่งไปยังแชตเดิม|ส่งหลังจบรอบนี้|ยังไม่ยืนยันการส่ง · ตรวจสอบการเข้าสู่ระบบ CLI และเซสชัน',
+  ms:'Hantar ke sembang asal|Hantar selepas giliran ini|Penghantaran belum disahkan · Semak log masuk CLI dan sesi',
+  fil:'Ipadala sa orihinal na chat|Ipadala pagkatapos ng hakbang na ito|Di kumpirmado · Suriin ang login sa CLI at session',
+  sv:'Skicka till ursprunglig chatt|Skicka efter denna tur|Leverans obekräftad · Kontrollera CLI-inloggning och session',
+  da:'Send til oprindelig chat|Send efter denne tur|Levering ikke bekræftet · Tjek CLI-login og session',
+  nb:'Send til opprinnelig chat|Send etter denne runden|Levering ubekreftet · Sjekk CLI-pålogging og økt',
+  fi:'Lähetä alkuperäiseen keskusteluun|Lähetä vuoron jälkeen|Toimitusta ei vahvistettu · Tarkista CLI-kirjautuminen ja istunto',
+  cs:'Odeslat do původního chatu|Odeslat po tomto kole|Doručení nepotvrzeno · Zkontrolujte přihlášení do CLI a relaci',
+  el:'Αποστολή στην αρχική συνομιλία|Αποστολή μετά τον γύρο|Μη επιβεβαιωμένη παράδοση · Ελέγξτε τη σύνδεση CLI και τη συνεδρία',
+  ro:'Trimite în conversația inițială|Trimite după această tură|Livrare neconfirmată · Verifică autentificarea CLI și sesiunea',
+  hu:'Küldés az eredeti csevegésbe|Küldés a kör után|Kézbesítés nincs megerősítve · Ellenőrizd a CLI-belépést és a munkamenetet'
+ };
+ window.TodaAgentRouteCopy=({name,mode,failed})=>{
+  const [resume,defer,error]=(text[window.TodaI18n.locale]||text.en).split('|');
+  const copy=window.TodaCodexCopy();
+  if(mode==='pending')return copy[2].replace('Codex',name);
+  return name+' · '+(failed?error:mode==='offline'?copy[4]:mode==='defer'?defer:resume);
+ };
 })();

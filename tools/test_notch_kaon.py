@@ -88,6 +88,13 @@ class TestLocalKaon(unittest.TestCase):
                 configure(self.env)
         self.assertEqual(self.conn.request.call_count,2)
 
+    def test_only_backup_available_at_setup(self):
+        from notch_providers import KAON_FALLBACK, summary_models
+        self.result.read.return_value = json.dumps(dict(data=[dict(id=KAON_FALLBACK)])).encode()
+        with redirect_stdout(io.StringIO()):
+            configure(self.env)
+        self.assertEqual(summary_models("kaon",self.env),(KAON_FALLBACK,))
+
     def test_offline_default(self):
         self.conn.request.side_effect=TimeoutError()
         with patch("notch_kaon.prompt_hidden") as ask,redirect_stdout(io.StringIO()):
@@ -115,6 +122,24 @@ class TestLocalKaon(unittest.TestCase):
             runpy.run_path(str(path), run_name="__main__")
             start.assert_called_once()
             self.assertFalse(self.secret in output.getvalue())
+
+    def test_native_pipe_has_no_inherited_secret(self):
+        path = Path(__file__).with_name("notch_usage.py").resolve()
+        for body, enabled in [(self.secret.encode(), True), (b"not-a-key", False), (b"", False)]:
+            def verify(server):
+                self.assertNotIn(PROVIDER.credential, os.environ)
+                self.assertNotIn("TODA_SUMMARY_PIPE", os.environ)
+                self.assertEqual(server.connections.describe()["remotePlans"], enabled)
+                self.assertNotIn(self.secret, json.dumps(server.connections.describe()))
+            stream = io.TextIOWrapper(io.BytesIO(body))
+            with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {
+                    "HOME":home, "TODA_MAC_APP":"1", "TODA_SUMMARY_PIPE":"1"}, clear=True), \
+                 patch.object(sys,"stdin",stream), patch.object(sys,"argv",[str(path)]), patch("os.chdir"), \
+                 patch("http.server.ThreadingHTTPServer.serve_forever", autospec=True,side_effect=verify), \
+                 redirect_stdout(io.StringIO()) as output:
+                runpy.run_path(str(path), run_name="__main__")
+                self.assertNotIn(self.secret, output.getvalue())
+            stream.close()
 
     def test_explicit_override(self):
         with redirect_stdout(io.StringIO()):

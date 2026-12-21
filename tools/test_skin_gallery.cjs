@@ -2,6 +2,14 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),path=require('node:path');
 const errors=[];
+async function selectSkin(page,skin){
+ const card=skin==='furfur'?'furfur':'classic',hat=page.locator('#christmasHat');
+ await page.locator('[name=skin][value='+card+']').check();
+ assert.equal(await hat.isVisible(),card==='classic');
+ if(card==='classic')await hat.setChecked(skin==='christmas');
+ assert.equal(await page.locator('#skinGallery').getAttribute('data-skin'),skin);
+ assert.equal(await page.locator('#skinOptions input:checked + .skin-sample').getAttribute('data-skin'),skin);
+}
 async function open(browser,file,width=1512,motion=false){
  const page=await browser.newPage({viewport:{width,height:width===320?568:982},locale:'zh-CN',
   reducedMotion:motion?'no-preference':'reduce'});
@@ -16,6 +24,46 @@ async function open(browser,file,width=1512,motion=false){
  if(motion)await page.locator('.contents.ready').waitFor();
  return page;
 }
+async function checkHatPreference(browser,file){
+ const page=await open(browser,file);
+ const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('toda.ui.v1')));
+ const hat=page.getByRole('switch',{name:'圣诞版'});
+ const portraits=page.getByRole('radio',{name:'Tough Guy'});
+ const gallery=page.locator('#skinGallery');
+ for(const legacy of ['classic','christmas']){
+  await page.evaluate(skin=>localStorage.setItem('toda.ui.v1',JSON.stringify({
+   skin,language:'zh-Hans',position:'left',quiet:false
+  })),legacy);
+  await page.reload();await gallery.waitFor();
+  assert.equal(await page.locator('#skinOptions input').count(),2);
+  assert(await portraits.isChecked());
+  assert.equal(await hat.isChecked(),legacy==='christmas');
+  assert.equal(await gallery.getAttribute('data-skin'),legacy);
+ }
+ await page.getByRole('radio',{name:'Furfur'}).check();
+ assert(await hat.isHidden());
+ assert.equal((await stored()).skin,'furfur');
+ await page.reload();await portraits.check();
+ assert(await hat.isChecked());
+ await page.waitForFunction(()=>[...document.querySelectorAll('#skinGallery canvas')].every(c=>!c.pending));
+ const faces=await gallery.locator('canvas').elementHandles();
+ const first=faces[0],pixels=await first.evaluate(c=>c.toDataURL());
+ await hat.focus();await page.keyboard.press('Space');
+ assert.equal(await gallery.getAttribute('data-skin'),'classic');
+ assert(await first.evaluate(c=>c.isConnected));
+ assert.notEqual(await first.evaluate(c=>c.toDataURL()),pixels);
+ await page.locator('#christmasOption span').click();
+ assert.equal(await first.evaluate(c=>c.toDataURL()),pixels);
+ const {skin,christmas,position,quiet}=await stored();
+ assert.deepEqual({skin,christmas,position,quiet},{skin:'classic',christmas:true,position:'left',quiet:false});
+ await page.reload();await gallery.waitFor();
+ assert(await hat.isChecked());
+ await hat.uncheck();await page.reload();await gallery.waitFor();
+ assert(!await hat.isChecked());
+ assert.equal(await gallery.getAttribute('data-skin'),'classic');
+ await page.close();
+ console.log('PASS one Tough Guy card, legacy skin migration, keyboard and label toggle, Furfur round trip and reload');
+}
 async function checkGallery(page){
  const stage=page.locator('#skinGallery');
  await page.locator('#skinTab').focus();
@@ -27,7 +75,7 @@ async function checkGallery(page){
  assert(await stage.isVisible());
  let backdrop;
  for(const skin of ['furfur','classic','christmas']){
-  await page.locator('input[value="'+skin+'"]').check();
+  await selectSkin(page,skin);
   const count=skin==='furfur'?13:30;
   await page.waitForFunction(n=>{
    const cells=[...document.querySelectorAll('#skinGallery canvas')];
@@ -114,7 +162,17 @@ async function checkGallery(page){
 async function playback(page){
  const stage=page.locator('#skinGallery');
  for(const skin of ['furfur','classic','christmas']){
-  await page.locator('input[value="'+skin+'"]').check();
+  await selectSkin(page,skin);
+  if(skin==='classic'){
+   await page.waitForFunction(()=>document.querySelector('#skinGallery canvas[data-state]')&&
+    ![...document.querySelectorAll('#skinGallery canvas')].some(c=>c.pending));
+   assert(await stage.evaluate(el=>{
+    const actor=el.querySelector('[data-state]'),state=actor.dataset.state;
+    const toggle=document.getElementById('christmasHat');
+    toggle.click();toggle.click();
+    return actor.isConnected&&actor.dataset.state===state;
+   }),'keep the playing actor when switching hats');
+  }
   const rect=await stage.boundingBox();
   const positions=()=>stage.evaluate(el=>[...el.querySelectorAll('canvas')].map(c=>{
    const {x,y}=c.getBoundingClientRect();return [x,y];
@@ -168,6 +226,7 @@ async function playback(page){
  const b=await chromium.launch({channel:'chrome',headless:true});
  try{
   const file='output/Toda-Settings.html';
+  await checkHatPreference(b,file);
   for(const [source,width] of [[file,1512],['notch-preview.html',1512],[file,320]]){
    const p=await open(b,source,width);await checkGallery(p);await p.close();
   }

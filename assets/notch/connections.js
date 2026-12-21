@@ -1,37 +1,31 @@
 (() => {
  const preview=!window.notchChat,prefs=window.TodaPreferences;
- const t = (cn, en) => window.TodaI18n.locale.startsWith('zh') ? cn : en;
+ const t = (cn, en, tw=cn) => window.TodaI18n.locale==='zh-Hant'?tw:window.TodaI18n.locale==='zh-Hans'?cn:en;
  const dialog = el('connections'), form = el('connectForm'), rows = el('agentChoices');
  const settings = el('openAgents'), scan = el('rescan'), save = el('saveSetup'), cancel = el('dismissSetup');
  const error = el('connectionError');
  const localTab=el('localAgents'),apiTab=el('apiAgents');
  let api=false;
- const labels = {},fields = {};
+ const labels = {}, switches = new Map();
  let state, busy = false;
  const changes = !preview && 'BroadcastChannel' in window ? new BroadcastChannel('toda-agent-settings') : null;
  if (changes) changes.onmessage = ()=>window.dispatchEvent(new Event('toda:connections'));
  scan.hidden=preview;
  function localize(){
   Object.assign(labels,{
-   cli:t('已检测到 CLI','CLI installed'), app:t('已检测到应用','App installed'),
-   extension:t('已检测到扩展','Extension installed'), data:t('仅发现数据目录','Local data found'),
-   missing:t('未检测到','Not detected'), unknown:t('无法确认','Could not check')
+   cli:t('已检测到 CLI','CLI installed','已偵測到 CLI'), app:t('已检测到应用','App installed','已偵測到應用程式'),
+   extension:t('已检测到扩展','Extension installed','已偵測到擴充功能'), data:t('仅发现数据目录','Local data found','僅找到本機資料'),
+   missing:t('未检测到','Not detected','未偵測到'), unknown:t('无法确认','Could not check','無法確認')
   });
-  Object.assign(fields,{usage:TodaI18n.locale==='zh-Hans'?'用量统计':TodaI18n.strings.usage,
-   progress:prefs.labels.progress});
   localTab.textContent=prefs.labels.agents;
-  el('usageColumn').textContent = fields.usage;
-  el('progressColumn').textContent=fields.progress;
-  el('progressColumn').hidden=api;
-  form.classList.toggle('api-view',api);
-  el('permissionInfo').textContent = preview ? prefs.labels.preview : api ? window.TodaApiNote() : t(
-   'Codex 任务清单只显示本机项目名、模型和运行时间。用量统计读取近 7 天的记录。开启聊天进度后，才会在本机分析新提问和回复。',
-   'Codex tasks show only the local project name, model and running time. Usage reads 7 days of activity. Only chat updates analyze new prompts and replies locally.');
+  el('usageColumn').hidden=!api;
+  el('usageColumn').textContent=usageLabel();
+  el('permissionInfo').textContent = preview ? prefs.labels.preview : api ? window.TodaApiNote() : window.TodaConnectionCopy()[1];
   const notice=el('planSharingInfo');
   notice.hidden=preview||!state?.remotePlans;
   notice.textContent=notice.hidden?'':window.TodaPlanNotice();
-  el('cursorHelp').firstElementChild.textContent = t('Cursor 仅统计通过 Toda 运行的命令行任务。在项目目录执行，末尾追加任务内容。','Cursor only covers jobs run via Toda. Run from the project folder and append your prompt.');
-  el('cursorCommand').textContent = t('复制启动命令','Copy command');
+  el('cursorHelp').firstElementChild.textContent = t('Cursor 仅统计通过 Toda 运行的命令行任务。在项目目录执行，末尾追加任务内容。','Cursor only covers jobs run via Toda. Run from the project folder and append your prompt.','Cursor 僅統計透過 Toda 執行的命令列任務。在專案目錄執行，末尾附上任務內容。');
+  el('cursorCommand').textContent = t('复制启动命令','Copy command','複製指令');
  }
  localize();
  window.addEventListener('toda:preference',e=>{if(e.detail==='language')localize()});
@@ -40,8 +34,8 @@
  copy.onclick = async () => {
   try {
    await navigator.clipboard.writeText(command);
-   copy.textContent = t('已复制','Copied');
-   setTimeout(()=>copy.textContent = t('复制启动命令','Copy command'),1800);
+   copy.textContent = t('已复制','Copied','已複製');
+   setTimeout(()=>copy.textContent = t('复制启动命令','Copy command','複製指令'),1800);
   } catch {
    copy.textContent = command;
   }
@@ -51,7 +45,7 @@
   scan.disabled = save.disabled = b;
   cancel.disabled = b;
   rows.inert = localTab.disabled = apiTab.disabled = b;
-  scan.textContent = b ? t('请稍候…','Working…') : t('重新检测','Rescan');
+  scan.textContent = b ? t('请稍候…','Working…','請稍候…') : t('重新检测','Rescan','重新偵測');
  }
  async function request(payload) {
   if(preview){
@@ -70,11 +64,28 @@
    return await res.json();
   } finally {clearTimeout(timeout)}
  }
+ function usageLabel(){
+  return TodaI18n.locale==='zh-Hans'?'用量统计':TodaI18n.strings.usage;
+ }
+ // Keep the existing permission contract. Each switch grants only what its source supports.
+ function capabilities(agent,provider){
+  if(provider)return ['usage'];
+  if(agent.sessionOnly)return ['progress'];
+  return agent.id==='codex'?['usage','codexTasks','progress','codexChat']:['usage','progress'];
+ }
+ function hasGrant(data,kind,id){
+  return Array.isArray(data[kind])?data[kind].includes(id):data[kind]===true;
+ }
  function selection() {
-  const selected = {};
-  for (const kind of Object.keys(fields))
-   selected[kind] = [...rows.querySelectorAll('input[name="'+kind+'"]:checked')].map(input=>input.value);
-  selected.codexTasks = !!rows.querySelector('input[name="codexTasks"]:checked');
+  const selected={usage:[],progress:[],codexTasks:false,codexChat:false};
+  for(const [input,scope] of switches){
+   for(const kind of scope){
+    // Opening settings, saving another agent or rescanning must not broaden older grants.
+    if(!(input.indeterminate?hasGrant(state,kind,input.value):input.checked))continue;
+    if(Array.isArray(selected[kind]))selected[kind].push(input.value);
+    else selected[kind]=true;
+   }
+  }
   return selected;
  }
  function updateCount() {
@@ -83,7 +94,7 @@
   el('connectionCount').textContent = prefs.labels.selected.replace('{n}',n);
   el('cursorHelp').hidden = preview || api || (!usage.includes('cursor') && !progress.includes('cursor'));
   save.textContent = state?.mode === 'settings' ? prefs.labels.save :
-   n ? t('确认接入','Connect selected') : t('不接入并继续','Continue without agents');
+   n ? t('确认接入','Connect selected','確認接入') : t('不接入并继续','Continue without agents','略過並繼續');
  }
  function switchGroup(next){
   api=next;
@@ -99,17 +110,15 @@
  apiTab.onclick=()=>switchGroup(true);
  function draw(data, draft) {
   state = data;
-  const fresh = data.mode === 'install', update = data.mode === 'update';
+  const fresh = data.mode === 'install';
   const installed = a=>['cli','extension','app'].includes(a.detection);
   const found = data.agents.filter(installed).length;
-  el('connectionTitle').textContent = fresh ? t('欢迎使用 Toda','Welcome to Toda') :
-   update ? t('Toda 已更新','Toda has been updated') : prefs.labels.agents;
-  el('connectionInfo').hidden = preview;
-  el('connectionInfo').textContent = fresh ? t('选择要接入的智能体，确认后开始统计。','Choose what to connect. Tracking starts after confirmation.') :
-   update ? t('已暂停采集。请确认本次更新后保留的权限。','Tracking paused. Review your previous choices to resume.') :
-   t('分别管理用量统计和小队长的聊天进度。','Choose what each captain can track and share.');
-  localTab.dataset.label = preview ? TodaI18n.strings.demo : t('本机已检测到 '+found+' 个','Detected on this device · '+found);
-  cancel.textContent = fresh ? t('暂不接入','Skip for now') : update ? t('稍后确认','Review later') : prefs.labels.cancel;
+  el('connectionTitle').textContent = fresh ? t('欢迎使用 Toda','Welcome to Toda','歡迎使用 Toda') : prefs.labels.agents;
+  const fields={usage:usageLabel(),progress:prefs.labels.progress,
+   codexTasks:prefs.labels.taskList,codexChat:window.TodaCodexCopy()[0]};
+  localTab.dataset.label = preview ? TodaI18n.strings.demo : t('本机已检测到 '+found+' 个','Detected on this device · '+found,'本機已偵測到 '+found+' 個');
+  cancel.textContent = fresh ? t('暂不接入','Skip for now','暫不接入') : prefs.labels.cancel;
+  switches.clear();
   rows.replaceChildren();
   const local=data.agents.slice().sort((a,b)=>Number(installed(b))-Number(installed(a)));
   for (const agent of local.concat(data.providers||[])) {
@@ -124,30 +133,41 @@
    hint.textContent = labels[agent.detection]||'';
    name.append(title);
    if(!provider)name.append(hint);
-   if(agent.id==='codex'&&!provider){
-    const label=document.createElement('label'),toggle=document.createElement('input');
-    label.className='codex-task-toggle';
-    toggle.type='checkbox';toggle.name='codexTasks';toggle.value='codex';
-    toggle.setAttribute('role','switch');
-    const caption=prefs.labels.taskList;
-    toggle.setAttribute('aria-label','Codex · '+caption);
-    toggle.checked=draft?.codexTasks??data.codexTasks??
-     (fresh?installed(agent):update&&(data.usage.includes('codex')||data.progress.includes('codex')));
-    label.append(toggle,document.createElement('i'),document.createTextNode(caption));
-    name.append(label);
+   const scope=capabilities(agent,provider),features=scope.map(k=>fields[k]);
+   if(!provider&&['claude','grok-cli','antigravity','cursor'].includes(agent.id))
+    features.push(fields.codexTasks,fields.codexChat);
+   const description=features.join(' · ');
+   const label=document.createElement('label'),input=document.createElement('input');
+   if(!provider){
+    const detail=document.createElement('span');
+    detail.className='agent-scope';
+    detail.textContent=description;
+    name.append(detail);
    }
-   row.append(name);
-   for (const kind of provider?['usage']:['usage','progress']) {
-    if(agent.sessionOnly&&kind==='usage'){row.append(document.createElement('span'));continue}
-    const label = document.createElement('label'), input = document.createElement('input');
-    input.type = 'checkbox'; input.value = agent.id; input.name = kind;
-    input.setAttribute('role','switch');
-    input.setAttribute('aria-label',title.textContent+' · '+fields[kind]);
-    input.checked = draft ? draft[kind].includes(agent.id) :
-     fresh ? kind === 'usage' && installed(agent) : !!data[kind]?.includes(agent.id);
-    label.append(input,document.createElement('i'));
-    row.append(label);
-   }
+   input.type='checkbox';
+   input.value=agent.id;
+   input.name=provider?'usage':'agent';
+   input.setAttribute('aria-label',title.textContent+' · '+description);
+   const count=scope.filter(k=>hasGrant(draft||data,k,agent.id)).length;
+   input.checked=count===scope.length;
+   input.indeterminate=count>0&&count<scope.length;
+   if(input.indeterminate){
+    // A native mixed checkbox exposes partial access to assistive technologies.
+    const partial=document.createElement('span');
+    partial.className='partial-access';
+    partial.id='partial-'+agent.id;
+    partial.textContent=window.TodaConnectionCopy()[0];
+    input.setAttribute('aria-describedby',partial.id);
+    label.append(partial);
+    input.addEventListener('change',()=>{
+     partial.remove();
+     input.removeAttribute('aria-describedby');
+     input.setAttribute('role','switch');
+    },{once:true});
+   }else input.setAttribute('role','switch');
+   label.append(input,document.createElement('i'));
+   row.append(name,label);
+   switches.set(input,scope);
    rows.append(row);
   }
   switchGroup(api);
@@ -162,7 +182,7 @@
   error.hidden = true;
   try {
    const data = await request();
-   if (automatic && data.mode === 'settings') return;
+   if (automatic && data.mode !== 'install') return data.mode === 'settings';
    const draft = keepDraft && state?.revision === data.revision ? selection() : null;
    draw(data,draft);
   } catch {
@@ -178,7 +198,7 @@
  }
  async function apply(skip=false) {
   if (!state || busy) return;
-  const chosen = skip ? {usage:[],progress:[],codexTasks:false} : selection();
+  const chosen = skip ? {usage:[],progress:[],codexTasks:false,codexChat:false} : selection();
   setBusy(true);
   error.hidden = true;
   try {
@@ -203,5 +223,5 @@
  dialog.oncancel = e=>{if (busy) e.preventDefault()};
  settings.onclick = ()=>{api=false;load()};
  scan.onclick = ()=>load(false,true);
- if(!preview)load(true);
+ if(!preview)window.todaConnectionsReady=load(true);
 })();

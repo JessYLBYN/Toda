@@ -1,4 +1,4 @@
-"""One explicitly selected, existing agent session per local Toda listener."""
+"""Transports for existing CLI sessions, shared by automatic and explicit bindings."""
 import hashlib
 import json
 import re
@@ -10,13 +10,15 @@ from concurrent.futures import Future
 from pathlib import Path
 from uuid import uuid4
 
+from notch_activity import Activity
+from notch_questions import Followup
 from notch_chat_store import ChatError, ChatStore, parse_message
 
 # Executable and switches never come from the browser or the task description.
-ACP = {"opencode": ("opencode", "acp"), "kimi": ("kimi", "acp"),
+ACP = {"cline": ("cline", "--acp"), "opencode": ("opencode", "acp"), "kimi": ("kimi", "acp"),
        "qwen": ("qwen", "--acp"), "grok": ("grok", "agent", "stdio"),
        "cursor": ("cursor-agent", "acp"), "antigravity": ("agy", "acp")}
-NAMES = {"opencode": "OpenCode", "kimi": "Kimi CLI", "qwen": "Qwen Code", "grok": "Grok CLI",
+NAMES = {"cline": "Cline", "opencode": "OpenCode", "kimi": "Kimi CLI", "qwen": "Qwen Code", "grok": "Grok CLI",
          "cursor": "Cursor CLI", "antigravity": "Antigravity CLI", "claude": "Claude Code"}
 
 
@@ -26,10 +28,15 @@ class Session:
         self.tag = "Captain-" + str(int(captain[:2]))
         self.lock = threading.RLock()
         self.online = False
+        self.env = None
+        self.closed = False
         self.pending = {}
+        self.followup = Followup(store, self.tag)
         self.busy = False
         self.task = dict(id=uuid4().hex, agentId=source, captainId=captain, title=title,
                          startedAt=int(time.time() * 1000), status="Running", model="")
+
+        self.activity = Activity(store, self.tag, self.task["id"])
 
     def send(self, data):
         msg, _, digest = parse_message(data)
@@ -47,23 +54,32 @@ class Session:
                 raise ChatError(409, "choice_pending")
             if self.busy:
                 raise ChatError(409, "agent_busy")
-            try:
-                self.start(msg["text"])
-            except OSError:
-                self.online = False
-                raise ChatError(503,"agent_offline") from None
-            self.busy = True
-            self.task["status"] = "Running"
-            return self.store.append(data)
+            self.dispatch(msg["text"])
+            receipt = self.store.append(data)
+            self.followup.sent(msg["clientId"])
+            return receipt
+
+    def dispatch(self, text):
+        """Called under the session lock, including for an already recorded queued input."""
+        if self.closed or not self.online:
+            raise ChatError(503, "agent_offline")
+        if self.busy or self.pending:
+            raise ChatError(409, "agent_busy")
+        try:
+            self.start(text)
+        except OSError:
+            self.online = False
+            raise ChatError(503, "agent_offline") from None
+        self.busy = True
+        self.task["status"] = "Running"
 
     def reply(self, text):
-        for start in range(0, len(text), 8000):
-            part = text[start:start+8000]
-            if part.strip():
-                self.store.append(dict(author=self.tag, text=part))
+        if not self.pending and text.strip() and self.followup.offer(text):
+            return
+        self.activity.reply(text)
 
     def answer(self, data):
-        raise ChatError(409, "choice_closed")
+        self.followup.answer(data, self.send)
 
     def finish(self, failed=False):
         for item in self.pending.values():
@@ -75,7 +91,9 @@ class Session:
             self.task["status"] = "Failure"
 
     def close(self):
-        self.online = False
+        with self.lock:
+            self.closed = True
+            self.online = False
 
 
 class AcpSession(Session):
@@ -107,17 +125,21 @@ class AcpSession(Session):
             return ident
         return future.result(timeout=20)
 
-    def connect(self, command, cwd):
+    def initialize(self, command, cwd):
         self.proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=self.env)
         self.reader = threading.Thread(target=self.listen, daemon=True)
         self.reader.start()
         result = self.request("initialize",dict(protocolVersion=1, clientCapabilities={},
                               clientInfo=dict(name="toda",version="1.0")))
         caps = result.get("agentCapabilities") or {}
-        sessions = caps.get("sessionCapabilities") or {}
         if result.get("protocolVersion") != 1:
             raise ValueError()
+        return caps
+
+    def connect(self, command, cwd):
+        caps = self.initialize(command, cwd)
+        sessions = caps.get("sessionCapabilities") or {}
         params = dict(sessionId=self.session, cwd=str(cwd), mcpServers=[])
         if isinstance(sessions.get("resume"),dict):
             method = "session/resume"
@@ -130,7 +152,7 @@ class AcpSession(Session):
         if result.get("sessionId",self.session) != self.session:
             raise ValueError()
         with self.lock:
-            if self.proc.poll() is not None or not self.reader.is_alive():
+            if self.closed or self.proc.poll() is not None or not self.reader.is_alive():
                 raise ValueError()
             self.online = True
 
@@ -151,6 +173,11 @@ class AcpSession(Session):
                 self.output += content["text"]
                 if len(self.output) >= 8000:
                     self.flush()
+        elif kind in ("tool_call", "tool_call_update"):
+            if update.get("status") == "failed":
+                self.activity.note("issue")
+            else:
+                self.activity.tool(update.get("kind"))
         elif kind in ("plan", "plan_update"):
             self.task.pop("progress", None)
             entries = update.get("entries")
@@ -180,6 +207,7 @@ class AcpSession(Session):
         if any(p["request"]==request for p in self.pending.values()):
             return True
         self.flush()
+        self.followup.expire()
         key = uuid4().hex
         choices = [dict(label=o["name"], description="") for o in picks]
         q = dict(question=title, options=choices, other=False)
@@ -189,6 +217,8 @@ class AcpSession(Session):
         return True
 
     def answer(self, data):
+        if isinstance(data.get("key"),str) and data["key"] in self.followup.pending():
+            return super().answer(data)
         with self.lock:
             key = data.get("key")
             item = self.pending.get(key) if isinstance(key,str) else None
@@ -204,6 +234,8 @@ class AcpSession(Session):
             self.store.resolve_choice(item["entry"],selection)
 
     def receive(self, packet):
+        if self.closed:
+            return
         ident, method = packet.get("id"), packet.get("method")
         if not method:
             future = self.calls.pop(ident,None)
@@ -241,7 +273,8 @@ class AcpSession(Session):
         finally:
             with self.lock:
                 self.online = False
-                self.finish(self.busy)
+                if not self.closed:
+                    self.finish(self.busy)
                 for future in self.calls.values():
                     future.set_exception(ValueError())
                 self.calls.clear()
@@ -274,7 +307,7 @@ class ClaudeSession(Session):
 
     def start(self,text):
         self.proc = subprocess.Popen(self.command, cwd=self.cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=self.env)
         threading.Thread(target=self.wait,args=(self.proc,text),daemon=True).start()
 
     def wait(self,proc,text):
@@ -284,13 +317,15 @@ class ClaudeSession(Session):
             if (proc.returncode==0 and result.get("session_id")==self.session and
                     not result.get("is_error") and isinstance(result.get("result"),str)):
                 with self.lock:
-                    self.reply(result["result"])
+                    if not self.closed:
+                        self.reply(result["result"])
                     failed = False
         except (ValueError,OSError,AttributeError,TypeError,ChatError):
             pass
         finally:
             with self.lock:
-                self.finish(failed)
+                if not self.closed:
+                    self.finish(failed)
 
     def close(self):
         super().close()

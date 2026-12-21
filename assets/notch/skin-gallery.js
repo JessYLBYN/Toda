@@ -16,13 +16,13 @@ window.TodaSkinGallery = function (stage,prefs) {
            [5,62],[33,60],[62,60],[96,66],[19,89],[69,90]]
  };
  const portraitPositions={
-  wide:[[4,11],[13,18],[23,9],[33,17],[43,10],[53,20],[62,10],[74,16],[85,10],[95,18],
-        [2,36],[17,36],[27,30],[43,34],[58,41],[66,28],[81,32],[94,41],
+  wide:[[4,11],[13,18],[23,9],[32,15],[41,9],[51,18],[61,10],[71,15],[35,34],[92,27],
+        [2,36],[16,37],[25,31],[45,36],[57,41],[66,30],[81,32],[97,46],
         [9,56],[25,63],[35,51],[47,59],[70,51],[86,61],[99,76],
         [3,84],[18,90],[37,81],[56,91],[76,82]],
-  compact:[[6,8],[21,11],[35,5],[49,14],[64,7],[77,12],[94,7],
-           [2,25],[17,24],[35,25],[57,26],[75,26],[93,23],
-           [8,42],[25,39],[45,43],[64,39],[86,43],
+  compact:[[5,8],[16,12],[28,6],[39,13],[52,24],[68,26],[82,23],
+           [2,25],[15,26],[27,23],[39,29],[62,37],[96,26],
+           [8,42],[24,39],[45,43],[73,40],[89,44],
            [2,61],[20,56],[39,63],[58,55],[80,59],
            [13,76],[32,87],[54,73],[96,71],[3,93],[64,94],[88,90]]
  };
@@ -156,6 +156,13 @@ window.TodaSkinGallery = function (stage,prefs) {
  function sync(){
   const show=!document.hidden&&!dropdown.inert&&!dialog.open&&!stage.closest('[hidden]');
   if(show===active&&(!show||skin===prefs.state.skin))return;
+  // Switching hats keeps each actor's pose, gaze and animation clock.
+  if(show&&active&&!fur&&prefs.state.skin!=='furfur'&&!cast.some(item=>item.canvas.pending)){
+   stage.dataset.skin=skin=prefs.state.skin;
+   const now=performance.now();
+   for(const item of cast)paint(item,now);
+   return;
+  }
   cancelAnimationFrame(frame);frame=0;pointer=null;active=show;
   if(!show)return;
   if(skin!==prefs.state.skin)mount();

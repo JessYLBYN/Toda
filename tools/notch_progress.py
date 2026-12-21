@@ -26,6 +26,16 @@ TOPICS = (
     (r'配置|设置|config|settings', '配置', 'configuration'),
     (r'文档|说明|文案|documentation|readme', '文档', 'documentation'),
 )
+RAIL_TOPICS = (
+    (r'进度条|進度條|进度节点|progress (?:rail|bar|nodes?)', '进度条', 'progress indicator'),
+    (r'模型接入|模型配置|模型摘要|摘要模型|摘要服务|summary model', '摘要模型', 'summary model'),
+    (r'任务列表|任務列表|task list', '任务列表', 'task list'),
+    (r'双向通信|雙向通訊|会话队列|session queue', '会话连接', 'session connection'),
+    (r'头像|頭像|avatar', '头像', 'avatar'),
+    (r'侧边栏|側邊欄|sidebar', '侧边栏', 'sidebar'),
+    (r'安装包|安裝包|installer', '安装包', 'installer'),
+)
+ACTION_IDS = ("wait", "issue", "passed", "fixed", "update", "test", "fix", "edit", "read")
 ACTIONS = (
     (r'(?<!不)(?<!无需)(?<!不用)(?<!不必)(?<!不再)(?:等待|需要|请)(?:您|你|用户|人工)?(?:的)?(?:确认|授权|批准)'
      r'|(?<!not )(?<!no longer )waiting for (?:your )?(?:approval|confirmation)|please (?:confirm|approve)',
@@ -48,6 +58,35 @@ def match(text, language, rules):
     line = re.sub(r'```[\s\S]*?(?:```|$)|`[^`]*`', '', text[:2400]).strip()
     return next((zh if language == 'zh' else en for regex, zh, en in rules
                  if re.search(regex, line, re.I)), None)
+
+
+# Build the fallback from this fixed vocabulary. Never interpolate message
+# text, free-form metadata, tool names, arguments, paths, or user identifiers.
+_STEP_ACTIONS = {code: (en, zh) for code, (_, zh, en) in zip(ACTION_IDS, ACTIONS)}
+_STEP_ACTIONS.update(search=("Searching", "正在搜索"), run=("Running a command", "执行命令"),
+                     tool=("Using a tool", "调用工具"), delegate=("Delegating", "分派任务"),
+                     plan=("Planning", "制定计划"), build=("Building", "构建"))
+_STEP_TOPICS = {en: (en, zh) for _, zh, en in RAIL_TOPICS + TOPICS}
+
+
+def observed_steps(markers, locale="en"):
+    language = 1 if locale in ("zh-Hans", "zh-Hant") else 0
+    steps = []
+    previous = None
+    for marker in markers:
+        code, topic = marker.get("action"), marker.get("topic")
+        if not isinstance(code, str) or code not in _STEP_ACTIONS:
+            continue
+        title = _STEP_ACTIONS[code][language]
+        if isinstance(topic, str) and topic in _STEP_TOPICS:
+            title += " · " + _STEP_TOPICS[topic][language]
+        if code == previous:
+            if " · " in title:
+                steps[-1] = title
+            continue
+        steps.append(title)
+        previous = code
+    return steps[-16:]
 
 
 def summary(text, language, context=None):
@@ -134,12 +173,16 @@ def needs_confirmation(summary_text):
     return summary_text.split(' · ')[-1] in ('等待确认', 'Waiting for confirmation')
 
 
-def publish(store, source, captain, summary_text, event_id):
+def publish(store, source, captain, summary_text, event_id, scope=None):
     opaque = hashlib.sha256(f'{source}|{event_id}'.encode()).hexdigest()
     ask = needs_confirmation(summary_text)
+    code = next((c for c, (_, zh, en) in zip(ACTION_IDS, ACTIONS)
+                 if summary_text.endswith((zh, en))), "reply")
+    topic = next((en for _, zh, en in TOPICS if summary_text.startswith((zh+' · ', en+' · '))), None)
     return store.append(dict(requiresConfirmation=ask,kind='message' if ask else 'status',
                              clientId='progress-'+opaque,author='Captain-'+str(captain),
-                             text=AGENTS[source]+' · '+summary_text,mentions=[]))
+                             text=AGENTS[source]+' · '+summary_text,mentions=[]),
+                        activity=dict(scope=scope or ('local-'+source), action=code, topic=topic))
 
 
 class Progress:
@@ -150,19 +193,19 @@ class Progress:
         self.versions = {}
         self.recent = {}
 
-    def request(self, store, tasks):
+    def request(self, store, tasks, routed_logs=()):
         # Multiple tabs can poll at the same time. One scan serves them all.
         if time.monotonic() - self.last_check < 4 or not self.lock.acquire(False):
             return
         self.last_check = time.monotonic()
         def run():
             try:
-                self.scan(store, tasks)
+                self.scan(store, tasks, routed_logs)
             finally:
                 self.lock.release()
         threading.Thread(target=run, daemon=True).start()
 
-    def scan(self, store, tasks=()):
+    def scan(self, store, tasks=(), routed_logs=()):
         cfg = self.connections
         state = cfg.allowed()
         now = time.time()
@@ -175,6 +218,11 @@ class Progress:
             try:
                 paths = native_files(cfg.home,source,cfg.env,cfg.platform)
                 for path in paths:
+                    # Only skip the sessions whose new replies already reach the captain.
+                    # Other Codex sessions can still provide local progress summaries.
+                    if path in routed_logs or (source == "antigravity" and
+                            path.with_name("transcript.jsonl") in routed_logs):
+                        continue
                     try:
                         stat = path.stat()
                         if source != 'opencode':
@@ -225,7 +273,8 @@ class Progress:
                     if cfg.allowed()['revision'] != state['revision']:
                         return
                     try:
-                        publish(store,source,captain,update,f'{session}|{stamp}')
+                        publish(store,source,captain,update,f'{session}|{stamp}',
+                                matching[0].get('id') if len(matching)==1 else None)
                     except (ChatError,sqlite3.Error,OSError):
                         continue
                 self.recent[source,session] = (stamp,update)

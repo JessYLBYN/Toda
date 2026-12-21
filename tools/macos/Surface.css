@@ -4,17 +4,40 @@ html,body,#desktopScene {
 }
 #desktopScene>.bar {display:none}
 #notch:not([data-dock]) #captainRail button {height:var(--bar-height)}
-#notch[data-joined]:not([data-dock]) .island {grid-template-columns:32px max-content}
-#notch[data-joined]:not([data-dock]) #pet {cursor:pointer}
-#notch[data-joined]:not([data-dock]) #captainRail:empty ~ .island #pet::before,
-#notch[data-dock] #pet::before {display:none}
-#todaIdle {width:24px;height:24px;pointer-events:none;display:block;object-fit:contain}
-#notch:not([data-dock]):not([data-joined]) #todaIdle {
-  position:absolute;right:100%;width:32px;height:100%;padding:3px;border-radius:0 0 0 10px;background:var(--island-color)
+/* The capsule can sit well away from screen centre. Keep its space clear and
+   put the menu trigger in the meter's leading padding instead. */
+#notch[data-activity]:not([data-dock]) {
+  --mid:calc((var(--activity-left) + var(--activity-right)) / 2);
+  left:var(--mid);pointer-events:none;
 }
-#notch:has(#captainRail:not(:empty)) #todaIdle,
-#notch:has(>.drop[aria-hidden=false]) #todaIdle {display:none}
-#notch[data-dock] #todaIdle {position:absolute;left:var(--head-x);top:var(--head-y);width:32px;height:32px;transform:translate(-50%,-50%)}
+#notch[data-activity]:not([data-dock]) :is(.island,#captainRail,#captainPeek) {
+  border-radius:0 0 10px 10px;pointer-events:auto;
+}
+#notch[data-activity]:not([data-dock]) .island {
+  margin-left:var(--notch-width);grid-template-columns:13px max-content;gap:0;
+}
+#notch[data-activity]:not([data-dock]) .meter {padding-left:0}
+#notch[data-activity]:not([data-dock]) #dropdown {
+  left:calc(50% - var(--mid) + clamp(min(315px,50vw),var(--mid),max(50vw,100vw - 315px)));
+}
+html[data-edge=top]:has(#notch[data-activity]) #desktopScene:not([data-moving]),
+html[data-edge=top][data-setup]:has(#notch[data-activity]) #connections[open] {
+  --start:calc(var(--activity-left) - var(--origin,0px));
+  --end:calc(var(--activity-right) - var(--origin,0px));
+  clip-path:polygon(0 0,var(--start) 0,var(--start) var(--native-bar),var(--end) var(--native-bar),
+    var(--end) 0,100% 0,100% 100%,0 100%);
+}
+html[data-edge=top][data-setup] #connections[open] {--origin:calc(50vw - 50%)}
+#notch[data-activity] #orderDock[data-edge=top]:not(.moving) {
+  background:transparent;
+}
+#notch[data-activity] #orderDock[data-edge=top]:not(.moving) :is(#orderCrew,#orderMeter) {
+  height:100%;background:var(--island-color);border-radius:0 0 var(--corner) var(--corner);
+}
+#notch[data-activity] #orderDock[data-edge=top]:not(.moving) #orderIsland::before {
+  content:"";position:absolute;left:3px;top:12%;height:76%;
+  width:calc(var(--preview-notch) - 6px);border-radius:99px;background:#152131;
+}
 #notch[data-dock=bottom] {--lift:var(--native-bottom)!important}
 #notch[data-dock=bottom] :is(.island,#captainRail) {transition:none}
 #dropdown {max-height:calc(100vh - var(--native-bar) - 16px);max-width:calc(100vw - 16px)}
@@ -35,5 +58,5 @@ html[data-setup][data-edge=right] #connections[open] {
 }
 html[data-setup][data-edge=right] #connections[open] {left:auto;right:0;border-radius:24px 0 0 24px}
 html[data-setup][data-edge=bottom] #connections[open] {
-  inset:auto auto var(--native-bottom) 22px;transform:none;padding:0;border-radius:24px 24px 0 0
+  inset:auto auto var(--native-bottom) max(28px,var(--native-bar));transform:none;padding:0;border-radius:24px 24px 0 0
 }

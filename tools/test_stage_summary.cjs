@@ -5,6 +5,7 @@ const {createInterface}=require('node:readline');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),home=fs.mkdtempSync(path.join(os.tmpdir(),'toda-stages-'));
 const source=process.argv[2]==='qwen'?'qwen':'kaon';
+const fallback=process.argv.includes('--fallback'),attempts=fallback?2:1;
 const fixture=`
 from pathlib import Path
 import sys, json, time, threading
@@ -12,18 +13,19 @@ from uuid import uuid4
 sys.path.insert(0, 'tools')
 from notch_usage import Connections,PreviewServer,Preview
 from notch_codex import CodexChat
-from notch_chat_store import ChatStore
+from notch_chat_store import ChatStore, ChatError
 import notch_providers as models
 from test_notch_providers import response,fixture_env
 class Quiet(Preview):
  def log_message(self,*args): pass
 def simulate(provider, secret, payload, **opts):
- assert opts["timeout"]==12 and provider==models.PROVIDERS[source]
- assert payload["model"]==models.model_for(source,cfg.env)
- if source=="kaon": assert payload["model"]=="kaon/gemini-3.1-flash-lite"
+ assert opts["timeout"]==(6 if source=="kaon" else 12) and provider==models.PROVIDERS[source]
+ attempt=(home/"calls").stat().st_size if (home/"calls").exists() else 0
+ assert payload["model"]==models.summary_models(source,cfg.env)[attempt]
  assert "zh-Hans" in payload["messages"][0]["content"]
  assert "private" not in str(payload)
  with (home/"calls").open("a") as stream: stream.write("1")
+ if sys.argv[3]=="fallback" and attempt==0: raise ChatError(502,"model_limit")
  time.sleep(.25)
  return response(source,1,json.dumps([dict(id=0,label="查布局",detail="检查列表的对齐方式。"),
   dict(id=1,label="调间距",detail="将卡片间距从 16 像素改为 12 像素。"),
@@ -57,7 +59,7 @@ def advance():
 threading.Thread(target=advance,daemon=True).start()
 print(server.server_port,flush=True)
 server.serve_forever()`;
-const server=spawn('python3',['-B','-c',fixture,home,source],{cwd:root,stdio:['pipe','pipe','inherit']});
+const server=spawn('python3',['-B','-c',fixture,home,source,fallback?'fallback':'primary'],{cwd:root,stdio:['pipe','pipe','inherit']});
 (async()=>{
  let browser;
  try{
@@ -83,7 +85,7 @@ const server=spawn('python3',['-B','-c',fixture,home,source],{cwd:root,stdio:['p
     usage:[],progress:['codex'],summaryProvider:'grok'})});
   assert.equal(attempt.status,400,'browser may not change the summary service');
   assert.match(await $('#planSharingInfo').textContent(),/计划步骤.*可能产生费用/);
-  await $('[name=progress][value=codex]').check();
+  await $('[name=agent][value=codex]').check();
   await click('apiAgents');
   assert.equal(await $('#connections select,#summarySettings,#summaryProvider').count(),0);
   assert.doesNotMatch(await $('#connections').innerText(),/gemini|--kaon|_API_KEY|qwen-plus/i);
@@ -120,20 +122,20 @@ const server=spawn('python3',['-B','-c',fixture,home,source],{cwd:root,stdio:['p
   await click('sendButton');
   await $('#messages .message.own').waitFor();
   assert.equal(fs.statSync(path.join(home,'steered')).size,1);
-  assert.equal(calls(),1,'chat text must go to the same Codex turn, never the summary model');
+  assert.equal(calls(),attempts,'chat text must go to the same Codex turn, never the summary model');
   server.stdin.write('2\n');
   await waitTitle('做回归');
-  assert.equal(calls(),1,'step change must not cause another call');
+  assert.equal(calls(),attempts,'step change must not cause another call');
   await click('openSettings');await click('generalTab');await click('openAgents');
-  await $('[name=progress][value=codex]').uncheck();
+  await $('[name=agent][value=codex]').uncheck();
   await click('saveSetup');
   await $('[data-thread="Captain-1"]').click();
   await waitTitle('小屏幕回归检查');
   server.stdin.write('3\n');
   await $('#taskProgress').waitFor({state:'hidden'});
-  assert.equal(calls(),1);
+  assert.equal(calls(),attempts);
   assert.deepEqual(errors,[]);
-  console.log('PASS server-selected summaries, no model picker, hover detail, original chat, reuse and revoke');
+  console.log('PASS',fallback?'fallback':source,'server-selected summaries, no model picker, hover detail, original chat, reuse and revoke');
  } finally {
   await browser?.close();
   if(server.exitCode===null&&server.signalCode===null){const exit=once(server,'exit');server.kill();await exit}

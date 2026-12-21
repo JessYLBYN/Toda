@@ -27,17 +27,29 @@ async function desktop(browser){
   await $('#dropdown').waitFor({state:'hidden'});
   await rail.waitFor();
   assert.equal(await $('#notch').getAttribute('data-dock'),side);
+  // The demo animates the canvas back from its sideways peek on a dock change.
+  await rail.evaluate(node=>Promise.all(node.getAnimations({subtree:true})
+   .filter(a=>a.transitionProperty==='transform').map(a=>a.finished)));
   assert(await rail.evaluate((node,side)=>{
    const r=node.getBoundingClientRect(),s=getComputedStyle(node);
-   return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none'&&s.overflow==='hidden'&&
+   if(side==='bottom'){
+    const island=document.querySelector('#notch > .island'),meter=island.getBoundingClientRect();
+    return r.x===32&&r.height===32&&r.right===meter.left&&r.y===meter.y&&r.height===meter.height&&
+     s.backgroundColor!=='rgba(0, 0, 0, 0)'&&s.backgroundColor===getComputedStyle(island).backgroundColor&&
+     getComputedStyle(island).borderTopLeftRadius==='0px'&&
+     [...node.querySelectorAll('canvas,img')].every(c=>{
+      const h=c.getBoundingClientRect();
+      return h.width===30&&h.top===r.top+1&&h.bottom===r.bottom-1&&h.left>=r.left&&h.right<=r.right;
+     });
+   }
+   return r.width===40&&r.height===5*64+32&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none'&&s.overflow==='hidden'&&
     [...node.querySelectorAll('canvas,img')].every(c=>{
      const h=c.getBoundingClientRect();
-     const exposed=side==='left'?h.right-r.left:side==='right'?r.right-h.left:r.bottom-h.top;
+     const exposed=side==='left'?h.right-r.left:r.right-h.left;
      const m=new DOMMatrix(getComputedStyle(c).transform);
-     if(side==='bottom')return exposed/h.width>.45&&exposed/h.width<.68;
      const offCentre=['02-ring','03-worm'].includes(c.parentElement.dataset.captain);
      const direction=side==='right'&&offCentre?-1:1;
-     return m.a===direction&&m.d===1&&m.b===0&&m.c===0&&h.width===32&&Math.abs(exposed-16)<.1;
+     return m.a===direction&&m.d===1&&m.b===0&&m.c===0&&h.width===64&&h.height===64&&Math.abs(exposed-32)<.1;
     });
   },side));
   const slot=await launcher.boundingBox();
@@ -50,6 +62,11 @@ async function desktop(browser){
   await page.mouse.move(850,60);
   await page.waitForTimeout(180);
   assert(await $('#dropdown').isHidden(),side+' passing over a head must not flash the panel');
+  await moveTo(launcher);await page.waitForTimeout(320);
+  assert(await $('#dropdown').isHidden()&&await $('#captainPeek').isVisible());
+  const face=await launcher.locator('canvas').boundingBox(),large=await $('#captainPeek canvas').boundingBox();
+  assert.equal(large.width,face.width*3);
+  assert(large.x>=0&&large.x+large.width<=960&&large.y>0&&large.y+large.height<=700);
   if(side==='right'){
    const right=slot.x+slot.width,y=slot.y+slot.height/2;
    // The pointer stays on the same half-face, even though it travels
@@ -58,7 +75,8 @@ async function desktop(browser){
     await page.mouse.move(right-(i%2?12:4),y);
     await page.waitForTimeout(45);
    }
-   assert.equal(await $('#pet').getAttribute('aria-expanded'),'true','jitter within one face opens the panel');
+   assert(await $('#captainPeek').isVisible()&&await $('#dropdown').isHidden(),'moving inside the face keeps its tip');
+   await moveTo($('#pet'));await $('.contents.ready').waitFor();
    await page.mouse.move(right,y);
    await page.waitForTimeout(340);
    assert.equal(await $('#pet').getAttribute('aria-expanded'),'true','a brief outward overshoot keeps it open');
@@ -72,8 +90,9 @@ async function desktop(browser){
    assert.equal(await $('#pet').getAttribute('aria-expanded'),'true','ignore stale leave inside the panel');
    await page.mouse.move(right,y);
    await $('#dropdown').waitFor({state:'hidden'});
-   await page.mouse.move(right-1,y);
-  }else await moveTo(launcher);
+   await page.mouse.click(right-1,y);
+  }else if(side==='left')await moveTo($('#pet'));
+  else await launcher.click();
   await $('#orderDesktop').waitFor();
   await $('.contents.ready').waitFor();
   assert(await rail.isHidden()&&await $('#captainPeek').isHidden());
@@ -106,17 +125,24 @@ async function desktop(browser){
  assert((await dock.boundingBox()).y<982);
  assert.equal(await bottom(rail),982,'horizontal clearance avoids unnecessary movement');
  await page.mouse.move(756,400);
+ assert(await $('#meter').isVisible(),'a working bottom rail includes token usage');
+ await $('#meter').hover();await $('#usageBubble').waitFor();
+ assert(await $('#dropdown').isHidden());
+ await page.mouse.move(756,400);
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('notch:tasks',{detail:[]})));
- assert(await $('#meter').isHidden());
- await moveTo($('#pet'));
+ assert(await $('#meter').isVisible(),'an idle bottom rail embeds the live counter');
+ assert.equal(await bottom($('#meterRegion')),982);
+ assert.equal(await $('#meter .digit').count(),await $('#orderMeter .digit').count());
+ await $('#meter').click();
  await $('#orderDesktop').waitFor();
+ assert(await $('#meter').isHidden(),'opening the panel conceals the idle counter');
  await pick('top');
  await page.keyboard.press('Escape');
  await $('#dropdown').waitFor({state:'hidden'});
  assert(await $('#meter').isVisible());
  assert.deepEqual(errors,[]);
  await page.close();
- console.log('PASS draft isolation, clipped heads, panel anchors, hover in/out, Dock overlap, magnification, return, wide screen, empty rail');
+ console.log('PASS draft isolation, full bottom faces, clipped side heads, panel anchors, hover in/out, Dock overlap, magnification, return, wide screen, empty rail');
 }
 async function workArea(browser){
  const page=await browser.newPage({viewport:{width:1512,height:982},reducedMotion:'reduce'});

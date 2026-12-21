@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import subprocess
 import zipfile
-from publish_toda import MAX_SIZE, VERSION, runtime, validate_zip
+from publish_toda import MAX_SIZE, VERSION, check_zip_contents, file_digest, runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,7 +37,8 @@ def build():
     if size > MAX_SIZE:
         raise SystemExit("ZIP exceeds the distribution limit of 512 MiB.")
     print(path, size, "bytes", len(files)+1, "files")
-    print("SHA-256", validate_zip(path, manifest, {"size":size}))
+    check_zip_contents(path, manifest)
+    print("SHA-256", file_digest(path))
 
 
 if __name__ == "__main__":

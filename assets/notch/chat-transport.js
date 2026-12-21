@@ -3,12 +3,13 @@
  if (location.protocol !== 'http:' || !['localhost','127.0.0.1'].includes(location.hostname)) return;
  const demo=new URLSearchParams(location.search).get('captains')==='many';
 
- async function request(path, payload, binary = false) {
+ async function request(path, payload, binary = false, history = 'initial') {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), path === '/chat/enable' ? 95000 : 20000);
   try {
    const headers = {'X-Notch-Chat':'1'};
    if(path.startsWith('/chat/inbox?')){
+    if(!demo)headers['X-Toda-History']=history;
     headers['X-Toda-Routes']='1';
     headers['X-Toda-Locale']=window.TodaI18n.locale;
     const thread=document.querySelector('#chatMembers [aria-pressed="true"]');
@@ -45,6 +46,7 @@
  async function send(message, files) {
   const result = await request('/chat/inbox', {...message, files:await Promise.all(files.map(encode))});
   if (!Number.isSafeInteger(result.id) || result.id < 1) throw new Error('invalid_receipt');
+  return result;
  }
 
  async function download(file) {
@@ -57,15 +59,16 @@
  // A POST triggers an immediate read. Only reads advance the cursor, including
  // messages from another sender that may have arrived before our own receipt.
  function subscribe(onBatch, onOffline) {
-  let cursor = null, timer, polling = false, again = false;
+  let cursor = null, timer, polling = false, again = false, history;
   async function refresh() {
    clearTimeout(timer);
    if (polling) {again = true; return}
    polling = true;
    try {
-    const batch = await request('/chat/inbox?after=' + (cursor ?? 0));
+    const batch = await request('/chat/inbox?after=' + (cursor ?? 0), undefined, false, history);
     if (!Number.isSafeInteger(batch.cursor) || !Array.isArray(batch.messages)) throw new Error('invalid_batch');
     onBatch(batch, cursor === null);
+    history = batch.recentRevision;
     cursor = batch.cursor;
    } catch {
     onOffline();

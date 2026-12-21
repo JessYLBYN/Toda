@@ -53,6 +53,8 @@ body{background:#191b1a;overflow-x:hidden}
 #pet{display:grid;place-items:center}
 .desktop-scene .drop{width:390px;height:260px}
 .meter-region{position:relative;height:100%}
+/* Include the leading padding under the tooltip on displays without a notch. */
+#notch:is([data-joined],[data-activity],[data-dock=bottom]) #meterRegion{position:static}
 .island .meter{--group-gap:calc(2em / 3);display:flex;align-items:center;gap:1px;width:max-content;padding:0 1em 0 var(--group-gap);color:white;font-size:var(--menu-bar-type);line-height:1;font-variant-numeric:tabular-nums}
 .digit{position:relative;width:.76em;height:1.22em;perspective:80px;color:#f8f8f8}
 .digit.unused{color:#666}
@@ -80,9 +82,9 @@ body{background:#191b1a;overflow-x:hidden}
 }
 .bubble strong{font-weight:inherit;font-variant-numeric:tabular-nums}
 </style>
-<link rel="stylesheet" href="assets/notch/menu.css?v=hover-area">
-<link rel="stylesheet" href="assets/notch/connections.css?v=usage-only">
-<link rel="stylesheet" href="assets/notch/preferences.css?v=software-update">
+<link rel="stylesheet" href="assets/notch/menu.css?v=milestones">
+<link rel="stylesheet" href="assets/notch/connections.css?v=agent-switch">
+<link rel="stylesheet" href="assets/notch/preferences.css?v=holiday-switch">
 <link rel="stylesheet" href="assets/notch/scroll-marks.css">
 <div class="desktop-scene" id="desktopScene" data-photo>
 <div class="bar" aria-hidden="true"></div>
@@ -138,7 +140,18 @@ body{background:#191b1a;overflow-x:hidden}
  </div>
 </div>
 <section class="tab-panel task-list" id="listPanel" role="tabpanel" aria-labelledby="listTab">
- <div class="running-tasks" id="runningTasks" role="list" aria-label="Running tasks"></div>
+ <div class="running-tasks" id="runningTasks" role="group" aria-labelledby="listTab">
+  <div id="currentTasks" role="list"></div>
+  <button type="button" id="completedToggle" aria-expanded="false" aria-controls="completedTasks" hidden>
+   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="m6 3.5 4.5 4.5L6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+   </svg>
+   <span id="completedLabel"></span><span id="completedCount"></span>
+  </button>
+  <div id="completedTasks" role="list" aria-labelledby="completedToggle" hidden></div>
+  <div id="otherTasks" role="list"></div>
+  <p class="task-empty" id="emptyTasks" hidden></p>
+ </div>
 </section>
 <section class="tab-panel usage-panel" id="usagePanel" role="tabpanel" aria-labelledby="usageTab" hidden>
  <div class="usage-days" id="usageDays" role="group" aria-label="最近七天"></div>
@@ -212,6 +225,10 @@ body{background:#191b1a;overflow-x:hidden}
  </div>
  <section id="skinPanel" role="tabpanel" aria-labelledby="skinTab">
   <div id="skinGallery" role="list" translate="no"></div>
+  <label id="christmasOption" hidden>
+   <span data-pref-label="christmas" dir="auto"></span>
+   <input type="checkbox" role="switch" id="christmasHat" aria-controls="skinGallery">
+  </label>
   <div id="skinOptions" role="radiogroup" aria-labelledby="skinTab" translate="no"></div>
  </section>
  <section id="orderPanel" role="tabpanel" aria-labelledby="orderTab" hidden>
@@ -267,18 +284,18 @@ body{background:#191b1a;overflow-x:hidden}
 </section>
 </div></section></div>
 </div>
-<dialog id="connections" aria-labelledby="connectionTitle" aria-describedby="connectionInfo">
+<dialog id="connections" aria-labelledby="connectionTitle" aria-describedby="permissionInfo">
  <form id="connectForm">
   <div class="connect-intro">
    <img width="54" height="54" alt="" src="assets/notch/captain-motion-01/01-curious/portrait.png">
-   <div><h1 id="connectionTitle"></h1><p id="connectionInfo"></p></div>
+   <h1 id="connectionTitle"></h1>
    <button type="button" id="rescan"></button>
   </div>
   <div class="connection-tabs">
    <button type="button" id="localAgents" aria-pressed="true"></button>
    <button type="button" id="apiAgents" aria-pressed="false">API</button>
   </div>
-  <div class="connect-columns"><span id="deviceLabel"></span><span id="usageColumn"></span><span id="progressColumn"></span></div>
+  <div class="connect-columns"><span id="deviceLabel"></span><span id="usageColumn"></span></div>
   <div id="agentChoices" tabindex="-1"></div>
   <div class="connection-note">
    <p id="permissionInfo"></p>
@@ -299,18 +316,19 @@ body{background:#191b1a;overflow-x:hidden}
 <script src="assets/notch/gummy-captains/furfur-motion-01/cast.js"></script>
 <script src="assets/notch/gummy-captains/furfur-motion-01/ensemble.js?v=furfur-gaze"></script>
 <script src="assets/notch/portrait-player.js"></script>
-<script src="assets/notch/preference-locales.js?v=usage-only"></script>
-<script src="assets/notch/skin-gallery.js?v=furfur-gaze"></script>
+<script src="assets/notch/preference-locales.js?v=summary-local"></script>
+<script src="assets/notch/skin-gallery.js?v=holiday-switch"></script>
 <script src="assets/notch/display.js?v=peek-panel"></script>
 <script src="assets/notch/placement.js?v=upright-sides"></script>
-<script src="assets/notch/preferences.js?v=upright-sides"></script>
-<script src="assets/notch/captain-rail.js?v=upright-sides"></script>
-<script src="assets/notch/chat-transport.js?v=stage-summary"></script>
+<script src="assets/notch/preferences.js?v=agent-switch"></script>
+<script src="assets/notch/rail-frames.js"></script>
+<script src="assets/notch/captain-rail.js?v=recent-tasks"></script>
+<script src="assets/notch/chat-transport.js?v=codex-chat"></script>
 <script src="assets/notch/updates.js?v=2"></script>
-<script src="assets/notch/task-progress.js?v=progress-order"></script>
-<script src="assets/notch/chat-choices.js?v=skin-choices"></script>
-<script src="assets/notch/private-threads.js?v=home"></script>
-<script src="assets/notch/menu.js?v=api-chat"></script>
+<script src="assets/notch/task-progress.js?v=milestones"></script>
+<script src="assets/notch/chat-choices.js?v=milestones"></script>
+<script src="assets/notch/private-threads.js?v=milestones"></script>
+<script src="assets/notch/menu.js?v=milestones"></script>
 <script>
 const el=id=>document.getElementById(id);
 function fitDesktop(){el('desktopScene').style.zoom=Math.min(innerWidth/1512,innerHeight/982)}
@@ -334,17 +352,18 @@ function paintMenu(){
  // Draw a single spring in local coordinates. Only the silhouette turns,
  // so text and controls remain upright on every edge.
  const notch=el('notch'),edge=notch.dataset.dock,side=edge==='left'||edge==='right';
- const visible=surface==='tasks'&&(progress>0||!!target);
+ const visible=progress>0||!!target;
  // The top strip and simulated menu items follow this same visibility flag.
  if(box.getAttribute('aria-hidden')!==String(!visible))box.setAttribute('aria-hidden',String(!visible));
  const span=side?h:w,reach=side?w:h;
  const remain=(1-p)**1.6;
  let left=0,right=span;
  if(edge){
-  const launch=el('captainRail').firstElementChild?el('captainRail'):el('pet');
-  const start=Math.min(span,side?launch.offsetHeight:launch.offsetWidth);
+  const launch=el('captainRail').firstElementChild?el('captainRail'):el('pet').parentElement;
+  const width=el('meterRegion').parentElement.offsetWidth+el('captainRail').offsetWidth;
+  const start=Math.min(span,side?launch.offsetHeight:width);
   const origin=side?span/2:Math.min(span-start/2,Math.max(start/2,
-   launch.offsetLeft+launch.offsetWidth/2-box.offsetLeft));
+   launch.offsetLeft+width/2-box.offsetLeft));
   left=(origin-start/2)*remain;
   right-=(span-origin-start/2)*remain;
  }else if(visible&&remain>0){
@@ -375,18 +394,13 @@ function paintMenu(){
  const content=el('menuContents');
  content.style.opacity=opacity;
  content.classList.toggle('ready',opacity>.95);
- if(surface==='usage'){
-  usageBubble.style.transform='translateY('+(-5*(1-p))+'px) scale('+(.85+.15*p)+','+(.52+.48*Math.max(0,progress))+')';
-  usageBubble.style.opacity=Math.min(1,p*2);
- }
-
 }
 function animateMenu(now){
  const elapsed=Math.max(0,Math.min((now-previousTime)/1000,.04));
  previousTime=now;
  // Let the top edge reach its resting position, then stop at the first
  // crossing. An asymptotic spring leaves an empty strip during its tail.
- const closingTop=!target&&surface==='tasks'&&!el('notch').dataset.dock;
+ const closingTop=!target&&!el('notch').dataset.dock;
  const damping=target?21:closingTop?26:32;
  // Small integration steps keep the spring consistent across refresh rates.
  const steps=Math.max(1,Math.ceil(elapsed*240)),dt=elapsed/steps;
@@ -419,38 +433,35 @@ function animateMenu(now){
  }else{frame=requestAnimationFrame(animateMenu)}
  paintMenu();
 }
-let surface='tasks';
-function menu(open,next=surface){
+function menu(open){
+ if(window.TodaDocking?.busy)return;
  cancelHover();
  clearTimeout(closeTimer);
- if(open && surface!==next){
-  cancelAnimationFrame(frame);
-  surface=next;
-  frame=progress=speed=target=opacity=0;
-  settleStart=null;
- }
- usageBubble.hidden=!(open && surface==='usage');
- if(!open && surface==='usage'){
-  cancelAnimationFrame(frame);
-  frame=progress=speed=target=opacity=0;
-  settleStart=null;
-  return;
- }
+ hideUsage();
  if(target===Number(open))return;
  settleStart=null;
  target=open?1:0;
- const tasksOpen=open && surface==='tasks';
- sideEntered=tasksOpen&&sideDock()&&inSidePanel(sidePoint);
- if(tasksOpen&&!el('notch').dataset.dock)notchCaptains.hide();
- el('notch').classList.toggle('expanded',tasksOpen);
- el('dropdown').inert=!tasksOpen;
- el('pet').setAttribute('aria-expanded',String(tasksOpen));
+ sideEntered=open&&sideDock()&&inSidePanel(sidePoint);
+ if(open)notchCaptains.hide();
+ el('notch').classList.toggle('expanded',open);
+ el('dropdown').inert=!open;
+ el('pet').setAttribute('aria-expanded',String(open));
  if(!frame){previousTime=performance.now();animateMenu(previousTime)}
 }
 window.addEventListener('resize',paintMenu);
+// A drop or a new preview can interrupt the closing spring.
+function finishCollapse(){
+ cancelAnimationFrame(frame);
+ frame=progress=speed=target=opacity=0;
+ settleStart=null;sidePoint=null;sideEntered=false;
+ el('notch').classList.remove('expanded');
+ el('dropdown').inert=true;
+ el('pet').setAttribute('aria-expanded','false');
+ paintMenu();
+}
 let movingPanel=false;
 window.addEventListener('toda:dock',()=>{
- cancelHover();
+ cancelHover();window.notchCaptains?.hide();hideUsage();
  sidePoint=null;sideEntered=false;
  if(el('dropdown').inert)return;
  clearTimeout(closeTimer);
@@ -460,10 +471,35 @@ window.addEventListener('toda:dock',()=>{
  // Resume normal mouse dismissal once the new edge has painted.
  requestAnimationFrame(()=>requestAnimationFrame(()=>{movingPanel=false}));
 });
-el('captainRail').addEventListener('captain:peek',()=>{menu(false);hideUsage()});
+// The tooltip is a sibling of the clipped rail. Its box stays still while
+// its contents animate, so native hosts can crop it on the very first frame.
+function placeCaptainPeek(button){
+ const peek=el('captainPeek'),notch=el('notch'),rail=el('captainRail');
+ const art=button.querySelector('img,canvas');
+ const side=sideDock(),bottom=notch.dataset.dock==='bottom';
+ const size=art.offsetWidth*3;
+ peek.style.setProperty('--peek-size',size+'px');
+ peek.style.setProperty('--face-direction',getComputedStyle(art).getPropertyValue('--face-direction')||1);
+ peek.hidden=false;
+ const scene=el('desktopScene'),scale=scene.getBoundingClientRect().width/scene.offsetWidth;
+ const start=(scene.getBoundingClientRect().left-notch.getBoundingClientRect().left)/scale;
+ const x=rail.offsetLeft+button.offsetLeft+button.offsetWidth/2-size/2;
+ const y=rail.offsetTop+button.offsetTop+button.offsetHeight/2-peek.offsetHeight/2;
+ peek.style.left=side?'':Math.max(start+4,Math.min(x,start+scene.offsetWidth-peek.offsetWidth-4))+'px';
+ peek.style.top=side?Math.max(0,Math.min(y,scene.offsetHeight-peek.offsetHeight))+'px':'';
+}
+function canPreview(){
+ return el('dropdown').inert&&!el('connections').open&&!window.TodaDocking?.busy;
+}
+function hasNotch(){
+ const n=el('notch');
+ return !n.dataset.dock&&!n.hasAttribute('data-joined')&&!n.hasAttribute('data-activity');
+}
+el('captainRail').addEventListener('captain:peek',()=>{cancelHover();hideUsage()});
 function openLauncher(button){
- menu(true,'tasks');
- if(button.classList.contains('captain-more'))el('listTab').click();
+ if(el('connections').open)return;
+ menu(true);
+ if(button?.classList.contains('captain-more'))el('listTab').click();
 }
 function sideDock(){
  const edge=el('notch').dataset.dock;
@@ -476,28 +512,12 @@ function containsPoint(rect,point,margin=0){
 function inSidePanel(point){
  return !!point&&containsPoint(el('dropdown').getBoundingClientRect(),point,3);
 }
-// Keep one continuous hit area across adjacent faces. All measurements use
-// viewport coordinates, including in the zoomed local preview.
-function sideLauncher(point,margin=0){
- const rail=el('captainRail'),pet=el('pet');
- if(!rail.childElementCount)return containsPoint(pet.getBoundingClientRect(),point)?pet:null;
- const bounds=rail.getBoundingClientRect();
- if(!containsPoint(bounds,point))return null;
- const height=bounds.height/rail.childElementCount;
- const button=rail.children[Math.floor((point.y-bounds.top)/height)];
- if(!button)return null;
- const more=button.classList.contains('captain-more');
- const distance=el('notch').dataset.dock==='right'?bounds.right-point.x:point.x-bounds.left;
- if(!more&&distance<=height/2+margin)return button;
- const badge=button.querySelector(more?'.captain-overflow':'.captain-extra:not([hidden])');
- return badge&&containsPoint(badge.getBoundingClientRect(),point)?button:null;
-}
-// On the sides the avatar disappears when the panel opens. Track the mouse
-// independently of both elements so replacing one cannot dismiss the other.
+// Only the side lip opens on hover. Follow the pointer across the
+// replacement of that lip by the panel, including the outermost pixel.
 function trackSide(e){
- if(e.pointerType!=='mouse'||!sideDock())return;
+ if(e.pointerType!=='mouse'||!sideDock()||window.TodaDocking?.busy)return;
  sidePoint={x:e.clientX,y:e.clientY};
- if(target&&surface==='tasks'){
+ if(target){
   if(inSidePanel(sidePoint)){
    sideEntered=true;
    clearTimeout(closeTimer);
@@ -508,18 +528,14 @@ function trackSide(e){
   return;
  }
  if(e.buttons||el('connections').open)return cancelHover();
- // Allow 3px of wobble only after the pointer has entered a visible face.
- const button=sideLauncher(sidePoint,pendingHover?3:0);
- if(!button)return cancelHover();
- const more=button.classList.contains('captain-more');
- if(pendingHover?.more===more&&Math.abs(sidePoint.y-pendingHover.y)<=16)return;
- cancelHover();
+ const pet=el('pet');
+ if(!containsPoint(pet.getBoundingClientRect(),sidePoint))return cancelHover();
+ if(pendingHover?.button===pet)return;
  const timer=setTimeout(()=>{
   pendingHover=null;
-  const current=sidePoint&&sideLauncher(sidePoint,3);
-  if(current&&current.classList.contains('captain-more')===more)openLauncher(current);
+  if(sideDock()&&containsPoint(pet.getBoundingClientRect(),sidePoint))openLauncher(pet);
  },120);
- pendingHover={timer,more,y:sidePoint.y};
+ pendingHover={timer,button:pet};
 }
 window.addEventListener('pointermove',trackSide,true);
 document.documentElement.addEventListener('pointerenter',trackSide);
@@ -537,9 +553,8 @@ document.documentElement.addEventListener('pointerleave',e=>{
 // Only real pointer movement arms hover. Layout changes and Escape can
 // expose the launcher under a stationary cursor without any user intent.
 function hoverLauncher(e){
- if(sideDock()||e.pointerType!=='mouse'||(target&&surface==='tasks'))return;
- const button=e.target.closest('button');
- if(e.buttons||!button||(button!==el('pet')&&!el('notch').dataset.dock))return cancelHover();
+ if(e.pointerType!=='mouse'||!canPreview()||!hasNotch()||e.buttons)return;
+ const button=el('pet');
  const {clientX:x,clientY:y}=e;
  if(pendingHover?.button===button&&Math.hypot(x-pendingHover.x,y-pendingHover.y)<=6)return;
  cancelHover();
@@ -549,25 +564,28 @@ function hoverLauncher(e){
  },120);
  pendingHover={button,x,y,timer};
 }
-for(const trigger of [el('pet'),el('captainRail')]){
- trigger.addEventListener('pointermove',hoverLauncher);
- trigger.addEventListener('pointerleave',()=>{if(!sideDock())cancelHover()});
- trigger.addEventListener('pointercancel',cancelHover);
- trigger.addEventListener('click',e=>{
-  const button=e.target.closest('button');
-  if(button&&(button===el('pet')||el('notch').dataset.dock||button.classList.contains('captain-more')))
-   openLauncher(button);
- });
-}
+el('pet').addEventListener('pointermove',hoverLauncher);
+el('pet').addEventListener('pointerleave',cancelHover);
+el('pet').addEventListener('pointercancel',cancelHover);
+el('notch').addEventListener('click',e=>{
+ if(e.target.closest('#complete')||!e.target.closest('#captainRail,#captainPeek,.island'))return;
+ // On a touch-only notch preview there is no hover. The centre still opens the panel.
+ if(e.pointerType==='touch'&&hasNotch()&&!e.target.closest('#pet,.captain-more')){
+  if(e.target.closest('#meterRegion'))showUsage();
+  return;
+ }
+ openLauncher(e.target.closest('button'));
+});
 window.addEventListener('blur',cancelHover);
 document.addEventListener('pointerdown',e=>{
  cancelHover();
  if(!el('notch').contains(e.target)&&!el('connections').open)menu(false);
 });
 el('pet').onkeydown=e=>{
- if(e.key==='ArrowDown'){e.preventDefault();menu(true,'tasks')}
+ if(e.key==='ArrowDown'){e.preventDefault();menu(true)}
 };
 function dismissLater(delay=260){
+ if(window.TodaDocking?.busy)return;
  clearTimeout(closeTimer);
  closeTimer=setTimeout(()=>{
   if(sideDock()&&inSidePanel(sidePoint))return;
@@ -581,7 +599,10 @@ function dismissLater(delay=260){
 el('notch').addEventListener('pointerenter',()=>{if(!sideDock())clearTimeout(closeTimer)});
 el('notch').onpointerleave=event=>{
  // Touch scrolling releases the pointer while the finger is still on the list.
- if(sideDock()||event.pointerType==='touch'||movingPanel||!target||surface!=='tasks')return;
+ if(sideDock()||event.pointerType==='touch'||movingPanel||!target)return;
+ // Resizing the Mac window can emit a leave in the old WebKit coordinates.
+ // AppKit already tracks the physical pointer against the expanded bounds.
+ if(window.TodaSurface?.tracksTopPointer?.())return;
  dismissLater();
 };
 el('dropdown').onfocusout=e=>{
@@ -591,20 +612,42 @@ el('dropdown').onfocusout=e=>{
 new ResizeObserver(paintMenu).observe(el('dropdown'));
 const meter=el('meter');
 const usageBubble=el('usageBubble');
-function showUsage(){menu(true,'usage')}
-function hideUsage(){if(surface==='usage')menu(false)}
+// Keep the reading surface and its hit box at their final size from the
+// first frame. Repeated native and DOM enters must not restart a transition.
+function showUsage(){
+ if(!canPreview()||sideDock()||!usageBubble.hidden)return;
+ cancelHover();clearTimeout(closeTimer);
+ notchCaptains.hide();
+ if(frame)finishCollapse();
+ usageBubble.hidden=false;
+}
+function hideUsage(){
+ if(!usageBubble.hidden)usageBubble.hidden=true;
+}
+function leaveUsage(e){
+ // The leading padding and the digits are siblings. Crossing that seam
+ // stays inside the same counter, including when a Live Activity is present.
+ const next=e.relatedTarget;
+ if(next instanceof Node&&(el('meterRegion').contains(next)||
+    (!hasNotch()&&!sideDock()&&el('pet').contains(next))))return;
+ if(document.activeElement!==meter||matchMedia('(hover:hover)').matches)hideUsage();
+}
 el('meterRegion').onpointerenter=e=>{if(e.pointerType==='mouse')showUsage()};
-el('meterRegion').onpointerleave=hideUsage;
-meter.onfocus=meter.onclick=showUsage;
-meter.onblur=hideUsage;
+el('meterRegion').onpointerleave=leaveUsage;
+meter.onfocus=showUsage;
+el('pet').onpointerenter=e=>{
+ if(e.pointerType==='mouse'&&!hasNotch())showUsage();
+};
+el('pet').onpointerleave=leaveUsage;
+meter.onblur=()=>{if(!el('meterRegion').matches(':hover'))hideUsage()};
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape' && !e.defaultPrevented && el('languageMenu').hidden && !el('connections').open){
   if(el('dropdown').contains(document.activeElement)){
    const trigger=el('notch').dataset.dock&&el('captainRail').firstElementChild;
-   (trigger||el('pet')).focus({preventScroll:true});
+   (trigger||(el('notch').dataset.dock==='bottom'?meter:el('pet'))).focus({preventScroll:true});
    notchCaptains.hide();
   }
-  menu(false);hideUsage();
+  menu(false);notchCaptains.hide();
  }
 });
 
@@ -616,6 +659,7 @@ function half(side,value){
 }
 </script>
 <script src="assets/notch/usage.js?v=api-chat"></script>
-<script src="assets/notch/connections.js?v=usage-only"></script>
+<script src="assets/notch/connections.js?v=agent-switch"></script>
 <script src="assets/notch/scroll-marks.js"></script>
+<script src="assets/notch/docking.js?v=full-bottom"></script>
 </html>

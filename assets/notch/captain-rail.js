@@ -16,51 +16,83 @@
  const displayName = tag=>names.get(tag) || tag;
  const mentionTag = name=>tags.get(name.toLowerCase()) || (/^captain-[1-9]\d?$/i.test(name) ? 'Captain-'+name.slice(8) : null);
  const finishes=[['sour','酸砂'],['frost','磨砂'],['clear','晶透']];
- // A portrait ID need not exist in the smaller Furfur cast. Keep the original
- // task/thread IDs and reserve exact matches before assigning spare artwork.
- const substitutes=new Map();
- function matchStrip(visible){
-  const numbers=new Set(visible.map(t=>parseInt(t.captainId)));
-  const free=new Set(prefs.fur.keys());
-  for(const n of numbers)free.delete(n);
-  for(const [n,key] of substitutes){
-   if(!numbers.has(n)||!free.delete(key))substitutes.delete(n);
+ // A skin changes the artwork only. Keep all transport IDs intact, including
+ // the gap in the Furfur cast and real conversations beyond its capacity.
+ const shapes=[...prefs.fur.keys()];
+ // Fill the gap in the numbered cast with its last shape. Further IDs cycle
+ // through the full artwork set instead of all borrowing the same face.
+ const extras=Object.keys(portraits).map(id=>parseInt(id)).filter(n=>!prefs.fur.has(n));
+ const substitutes=new Map(extras.map((n,i)=>[n,shapes[(i+shapes.length-1)%shapes.length]]));
+ const fallback=n=>substitutes.get(n)??n;
+ let cast=new Map(),working=new Set();
+ function matchCast(active,contacts){
+  if(prefs.state.skin!=='furfur')return null;
+  const free=new Set([...shapes].reverse()),next=new Map();
+  // Always allocate working captains first, independent of inbox activity.
+  for(const group of [active,contacts]){
+   const priority=group.slice(0,free.size);
+   if(group===active)for(const n of priority){
+    if(working.has(n)&&free.delete(cast.get(n)))next.set(n,cast.get(n));
+   }
+   for(const n of priority)if(!next.has(n)&&free.delete(n))next.set(n,n);
+   for(const n of priority)if(!next.has(n)&&free.delete(fallback(n)))next.set(n,fallback(n));
+   for(const n of group){
+    if(next.has(n))continue;
+    const key=free.values().next().value??fallback(n);
+    next.set(n,key);
+    free.delete(key);
+   }
   }
-  for(const n of numbers){
-   if(prefs.fur.has(n)||substitutes.has(n))continue;
-   const key=free.values().next().value;
-   substitutes.set(n,key);
-   free.delete(key);
-  }
+  // A working captain may still be wearing a substitute after a peer leaves.
+  // Give its freed shape an idle slot without overwriting the working face.
+  for(const key of free)next.set(next.has(key)?extras.find(n=>!next.has(n)):key,key);
+  working=new Set(active);
+  cast=next;
+  return cast;
  }
- function image(t,large=false,strip=true){
+ const shape=n=>cast.get(n)??fallback(n);
+ function image(t,large=false){
   if(gummy&&finishes.some(([id])=>id===t.finish))
    return 'assets/notch/gummy-captains/drafts/surface-v3/'+t.finish+(large?'':'@2x')+'.png';
   const skin=prefs.state.skin,n=parseInt(t.captainId);
-  const key=strip&&substitutes.has(n)?substitutes.get(n):n;
-  const art=skin==='furfur'&&prefs.fur.get(key);
+  const art=skin==='furfur'&&prefs.fur.get(shape(n));
   const directory=art?'gummy-captains/furfur-motion-01/'+(art.id==='12-bubbles'?'nova':art.id):
    (skin==='christmas'?'captain-motion-christmas/':'captain-motion-01/')+t.captainId;
   const state=animation[String(t.status).toLowerCase()]||'running';
   return 'assets/notch/'+directory+'/'+(motion.matches||!t.status?'portrait.png':state+'.webp');
  }
+ function setArtwork(img,src){
+  if(img.getAttribute('src')===src)return;
+  const split=src.lastIndexOf('/');
+  const inset=window.TodaRailFrames?.[src.slice(0,split)]?.[src.slice(split+1)];
+  if(inset)img.style.setProperty('--art-frame','inset('+inset.join('% ')+'%)');
+  else img.style.removeProperty('--art-frame');
+  img.src=src;
+ }
  const stamp=v=>typeof v==='number'?v:Date.parse(v);
- const age=t=>{
-  const m=Math.max(0,Math.floor((Date.now()-stamp(t.startedAt))/60000));
+ const age=(t,precise=false)=>{
+  const end=t.active===false?t.endedAt:Date.now();
+  const seconds=Math.max(0,Math.floor((end-stamp(t.startedAt))/1000));
+  const m=Math.floor(seconds/60);
+  if(precise){
+   const parts=[m%60,seconds%60];
+   if(m>=60)parts.unshift(Math.floor(m/60));
+   return parts.map(v=>String(v).padStart(2,'0')).join(':');
+  }
   return m<60?m+'m':Math.floor(m/60)+'h '+m%60+'m';
  };
  const nodes=new Map(),heads=new Map();let active=null,timer,clock;
  function hide(){clearTimeout(timer);clearInterval(clock);nodes.get(active)?.removeAttribute('aria-describedby');active=null;peek.hidden=true;}
  function later(){clearTimeout(timer);timer=setTimeout(hide,100)}
  function tip(id){
-  if(rail.parentElement.dataset.dock)return;
+  if(!canPreview())return;
   const t=heads.get(id),b=nodes.get(id);
   if(!t||!b)return hide();
   clearTimeout(timer);nodes.get(active)?.removeAttribute('aria-describedby');active=id;
   rail.dispatchEvent(new Event('captain:peek'));
   b.setAttribute('aria-describedby','captainPeek');
   const img=peek.querySelector('img');
-  if(img.getAttribute('src')!==image(t,true))img.src=image(t,true);
+  setArtwork(img,image(t,true));
   const name=peek.querySelector('#captainName');
   name.textContent=portraits[t.captainId] || '';
   name.hidden=!name.textContent;
@@ -68,17 +100,18 @@
   peek.querySelector('.captain-tip span').textContent=t.status+' · '+(t.model||'—');
   const tick=()=>peek.querySelector('time').textContent=age(t);
   tick();clearInterval(clock);clock=setInterval(tick,1000);
-  peek.hidden=false;
-  peek.style.left=(rail.offsetLeft+b.offsetLeft+b.offsetWidth/2-24)+'px';
+  placeCaptainPeek(b);
  }
  peek.onpointerenter=()=>clearTimeout(timer);peek.onpointerleave=later;
  rail.onpointerleave=later;
+ window.addEventListener('resize',()=>{if(active)placeCaptainPeek(nodes.get(active))});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
  for(const id of ['pet','meter'])document.getElementById(id).addEventListener('pointerenter',hide);
  function create(id){
   const b=document.createElement('button');b.type='button';
   b.append(new Image(),document.createElement('span'));b.firstChild.alt='';b.lastChild.className='captain-extra';
-  b.onpointerenter=b.onfocus=b.onclick=()=>tip(id);b.onblur=later;
+  b.onpointerenter=e=>{if(e.pointerType==='mouse')tip(id)};
+  b.onfocus=()=>tip(id);b.onblur=b.onpointerleave=later;
   nodes.set(id,b);return b;
  }
  function fileCount(task){
@@ -88,15 +121,14 @@
  let last=[];
  function render(visible){
   last=visible;
-  matchStrip(visible);
   heads.clear();
   for(const t of visible)heads.set(t.id,t);
   for(const [id,b] of nodes)if(!heads.has(id)){if(active===id)hide();b.remove();nodes.delete(id)}
   visible.forEach((t,i)=>{
    const b=nodes.get(t.id)||create(t.id);
    const n=parseInt(t.captainId);
-   b.dataset.faceSide=prefs.faceSide(substitutes.get(n)??n);
-   if(b.firstChild.getAttribute('src')!==image(t))b.firstChild.src=image(t);
+   b.dataset.faceSide=prefs.faceSide(prefs.state.skin==='furfur'?shape(n):n);
+   setArtwork(b.firstChild,image(t));
    const count=fileCount(t),badge=b.lastChild;
    badge.hidden=count<2;badge.textContent=count<2?'':String(count);
    badge.style.setProperty('--badge-size',Math.max(12,4+badge.textContent.length*5)+'px');
@@ -136,7 +168,7 @@
  function avatar(task,size,person){
   const img=new Image();
   img.width=img.height=size;img.alt='';
-  const src=image(task||{captainId:person.id,finish:person.task?.finish},false,!person);
+  const src=image(task||{captainId:person.id,finish:person.task?.finish});
   if(person&&src.startsWith('assets/notch/captain-motion-')&&src.endsWith('.webp')){
    // Map the portrait into the WebP frame without clipping the extra motion
    // margins. Origin (12,15), fit pivot (65,64), portrait centre (64,64).
@@ -146,8 +178,9 @@
    Object.assign(img.style,{position:'absolute',width:side,height:side,
     left:'calc(50% - '+(77-fit)*unit+'px)',top:'calc(50% - '+79*unit+'px)'});
   }
-  img.src=src;
+  if(person)img.src=src;
+  else setArtwork(img,src);
   return img;
  }
- window.notchCaptains={roster,avatar,render,hide,sorted,demo,image,age,displayName,mentionTag};
+ window.notchCaptains={roster,matchCast,avatar,render,hide,sorted,demo,image,age,displayName,mentionTag};
 })();

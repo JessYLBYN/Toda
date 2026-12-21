@@ -8,8 +8,8 @@
  const roster=cast.map(({id})=>({id,name:names(parseInt(id)),tag:'Captain-'+parseInt(id)}));
  const prefs=window.TodaPreferences;
  const rail=el('captainRail'),peek=el('captainPeek'),notch=el('notch');
- peek.className='bubble';
- peek.innerHTML='<div class="caption"><div class="peek-line"><strong id="peekTitle"></strong><time></time></div><span id="peekDetails"></span></div><button type="button" id="complete" title="模拟完成这项任务" aria-label="模拟完成这项任务">✓</button>';
+
+ peek.innerHTML='<canvas width="192" height="192"></canvas><div class="demo-tip"><div class="caption"><div class="peek-line"><strong id="peekTitle"></strong><time></time></div><span id="peekDetails"></span></div><button type="button" id="complete" title="模拟完成这项任务" aria-label="模拟完成这项任务">✓</button></div>';
  const work=[
   ['Codex','优化首页动效','GPT-5.2','running',1139,'正在调试首屏卡片的入场动画。',0],
   ['Cursor','适配深色模式','Sonnet 4.5','running',802,'已完成顶部导航，正在核对图标对比度。',3],
@@ -47,7 +47,7 @@
  const displayName=s=>s==='You'?'我':s.startsWith('Captain-')&&art(+s.slice(8))?names(+s.slice(8)):s;
  const stamp=()=>Date.now();
  function duration(t){
-  const s=Math.max(0,Math.floor((stamp()-t.startedAt)/1000)),two=v=>String(v).padStart(2,'0');
+  const s=Math.max(0,Math.floor(((t.endedAt??stamp())-t.startedAt)/1000)),two=v=>String(v).padStart(2,'0');
   return (s>=3600?two(Math.floor(s/3600))+':':'')+two(Math.floor(s/60)%60)+':'+two(s%60);
  }
  const crowded=document.body.hasAttribute('data-many-captains')||new URLSearchParams(location.search).get('captains')==='many';
@@ -77,9 +77,7 @@
    choice:{key:'demo-en',questions:[{question:'英文版用哪个按钮文案？',options:[
     {label:'Get started',description:'引导新用户完成首次设置。'},{label:'Continue',description:'继续上次未完成的设置。'}]}]}},
   {author:tag(list[0]),kind:'status',text:'开始优化首页动效'},
-  {author:tag(list[0]),text:'首页卡片的入场动画已经接好了。现在每张卡片会依次浮现。'},
   {author:'You',threadId:tag(list[0]),text:'节奏再轻快一点，最后一张别等太久。'},
-  {author:tag(list[0]),text:'好，我把间隔从 80 毫秒缩短到 40 毫秒，再检查一下小屏幕上的效果。'}
  ].filter(m=>m.kind!=='status'||sharesProgress(list.findIndex(t=>tag(t)===m.author)));
  const canvas=(size,pixels=size*2)=>{
    const c=document.createElement('canvas');c.width=c.height=pixels;c.style.width=c.style.height=size+'px';
@@ -120,12 +118,15 @@
  function place(){
   if(!active)return;
   const b=buttons.get(active.id),box=b.getBoundingClientRect(),anchor=notch.getBoundingClientRect();
-  const x=box.left+box.width/2,center=Math.min(Math.max(x,35),Math.max(35,innerWidth-36-peek.offsetWidth-8));
+  if(notch.dataset.dock)return placeCaptainPeek(b);
+  peek.style.top='';
+  const half=b.querySelector('canvas').offsetWidth*1.5+3;
+  const x=box.left+box.width/2,center=Math.min(Math.max(x,half),Math.max(half,innerWidth-half-peek.offsetWidth-8));
   b.style.setProperty('--offset',center-x+'px');
-  peek.style.left=(center+36-anchor.left)+'px';
+  peek.style.left=(center+half-anchor.left)+'px';
  }
  function show(t){
-  if(notch.dataset.dock)return;
+  if(!canPreview())return;
   clearTimeout(delay);
   if(active===t)return;
   hide();
@@ -150,7 +151,7 @@
   b.type='button';b.append(c);b.dataset.task=t.id;
   const current=()=>list.find(item=>item.id===b.dataset.task);
   b.onpointerenter=e=>{if(e.pointerType==='mouse')show(current())};
-  b.onfocus=b.onclick=()=>show(current());b.onblur=later;
+  b.onfocus=()=>show(current());b.onblur=b.onpointerleave=later;
   b.onkeydown=e=>{if(e.key==='Enter'&&!notch.dataset.dock&&active===current()){e.preventDefault();finish(active)}};
   return b;
  }
@@ -181,24 +182,23 @@
   });
   paint(performance.now());
  }
+ let completed=[];
  function publish(){
-  window.dispatchEvent(new CustomEvent('notch:tasks',{detail:list}));desk.refreshFolder?.();
+  window.dispatchEvent(new CustomEvent('notch:tasks',{detail:list.concat(completed)}));desk.refreshFolder?.();
  }
  function updates(){
-  const rows=el('runningTasks').children;
-  list.forEach((t,i)=>{
-   const time=rows[i]?.querySelector('.task-runtime strong');if(time)time.textContent=duration(t);
-  });
   if(active)peek.querySelector('time').textContent=duration(active);
  }
  function paint(now){
   for(const t of list){
    const c=buttons.get(t.id)?.querySelector('canvas');if(!c)continue;
-   const n=notch.dataset.dock==='left'||notch.dataset.dock==='right'?64:
-    active===t||c.getBoundingClientRect().width>23?132:44;
+   const size=c.offsetWidth||22;
+   const enlarged=!notch.dataset.dock&&(active===t||c.getBoundingClientRect().width>size+1);
+   const n=size*(enlarged?6:2);
    if(c.width!==n)c.width=c.height=n;
    draw(c,t,now);
   }
+  if(active&&notch.dataset.dock)draw(peek.querySelector('canvas'),active,now);
   if(!el('dropdown').inert){
    for(const c of el('dropdown').querySelectorAll('canvas[data-task]')){
     if(c.offsetWidth){const t=list.find(t=>t.id===c.dataset.task);if(t)draw(c,t,now)}
@@ -214,11 +214,12 @@
  // Detach the exact current drawing. The motion and opacity use one exit clock.
  function finish(t=active){
   if(!t||!list.includes(t)||exiting)return;
-  const b=buttons.get(t.id),c=b.querySelector('canvas'),start=c.getBoundingClientRect();
+  const b=buttons.get(t.id),c=b.querySelector('canvas'),start=(notch.dataset.dock&&t===active?peek.querySelector('canvas'):c).getBoundingClientRect();
   const end=rail.getBoundingClientRect(),left=start.left+start.width/2,top=start.top+start.height/2;
   hide();c.className='depart';c.style.cssText='left:'+start.left+'px;top:'+start.top+'px;width:'+start.width+'px;height:'+start.height+'px';
   el('desktopScene').append(c);
   exiting={c,t};
+  completed.unshift({...t,active:false,status:'Completed',endedAt:stamp()});
   list=list.filter(x=>x!==t);publish();
   const dx=end.left+8-left,dy=end.bottom-top;
   const a=c.animate([
@@ -230,7 +231,7 @@
   el('announce').textContent=t.title+'已完成';
  }
  function setGroup(i){
-  hide();groupIndex=i%groups.length;list=tasks(groups[groupIndex]);publish();
+  hide();completed=[];groupIndex=i%groups.length;list=tasks(groups[groupIndex]);publish();
  }
  function choose(n){
   hide();let t=list.find(t=>number(t)===n);

@@ -20,20 +20,21 @@ button{appearance:none}
 .island:after{right:-6px;background:radial-gradient(circle at 100% 100%,transparent 5.35px,#040405 6px)}
 #captainRail:before{left:-6px;background:radial-gradient(circle at 0 100%,transparent 5.35px,#040405 6px)}
 #captainRail button{cursor:default;touch-action:manipulation}
-#captainRail canvas{position:absolute;width:22px;height:22px;top:5px;left:calc(50% - 11px);pointer-events:none;transform-origin:50% 50%;transition:transform .24s cubic-bezier(.2,.83,.25,1)}
-#notch[data-dock=bottom] #captainRail{--head:22px}
-#captainRail button[data-peek]{z-index:5}
-#captainRail button[data-peek] canvas{transform:translate(var(--offset,0px),54px) scale(3);transition:transform .31s cubic-bezier(.18,.82,.2,1.12)}
+#captainRail canvas{pointer-events:none;transform-origin:50% 50%;transition:transform .24s cubic-bezier(.2,.83,.25,1)}
+#captainRail button[data-peek]{z-index:5;--peek-size:calc(3 * var(--top-head))}
+#notch:not([data-dock]) #captainRail button[data-peek] canvas{transform:translate(var(--offset,0px),calc((var(--bar-height) + var(--peek-size)) / 2 + 4px)) scale(3);transition:transform .31s cubic-bezier(.18,.82,.2,1.12)}
 #captainRail button[data-peek] .captain-extra{visibility:hidden}
-#captainRail button[data-peek]::after{content:"";position:absolute;top:100%;width:70px;left:calc(50% - 33px + var(--offset,0px));height:74px}
+#notch:not([data-dock]) #captainRail button[data-peek]::after{content:"";position:absolute;top:100%;width:calc(var(--peek-size) + 4px);left:calc(50% - var(--peek-size) / 2 + var(--offset,0px));height:calc(var(--peek-size) + 8px)}
 #captainRail .captain-extra{font-size:9px;line-height:12px}
 .depart{position:fixed;z-index:38;pointer-events:none;transform-origin:center}
-.desktop-scene #captainPeek,.desktop-scene #usageBubble{--glass-wash:#f6f6f87d;--glass-light:#fff6;color:#16161b;border-radius:16px;isolation:isolate;box-shadow:0 3px 15px #201a3714,inset 0 0 0 .6px #fff8;background:linear-gradient(168deg,var(--glass-light),transparent 68%),var(--glass-wash);backdrop-filter:blur(20px) saturate(155%);-webkit-backdrop-filter:blur(20px) saturate(155%)}
+.desktop-scene .demo-tip,.desktop-scene #usageBubble{--glass-wash:#f6f6f87d;--glass-light:#fff6;color:#16161b;border-radius:16px;isolation:isolate;box-shadow:0 3px 15px #201a3714,inset 0 0 0 .6px #fff8;background:linear-gradient(168deg,var(--glass-light),transparent 68%),var(--glass-wash);backdrop-filter:blur(20px) saturate(155%);-webkit-backdrop-filter:blur(20px) saturate(155%)}
 .desktop-scene .bubble:before{display:none}
 #usageBubble{margin-top:5px;left:0;padding:7px 14px;font-size:13px}
 #usageBubble strong{font-weight:650}
-.desktop-scene #captainPeek{top:calc(100% + 8px);display:flex;gap:0;max-width:min(356px,calc(100vw - 86px));padding:10px 15px;transform-origin:0 40%;animation:openTip .21s ease-out;cursor:default}
-#captainPeek:after,#usageBubble:after{position:absolute;left:0;top:-7px;height:8px;width:100%;content:""}
+#notch:not([data-dock]) #captainPeek {top:calc(100% + 8px);padding:0}
+#notch:not([data-dock]) #captainPeek canvas {display:none}
+.desktop-scene .demo-tip{display:flex;min-width:0;max-width:min(356px,calc(100vw - 86px));padding:10px 15px;transform-origin:0 40%;animation:openTip .21s ease-out;cursor:default}
+#notch:not([data-dock]) #captainPeek:after,#notch:not([data-dock]) #usageBubble:after{position:absolute;left:0;top:-7px;height:8px;width:100%;content:""}
 #captainPeek .caption{min-width:0}
 .peek-line{display:flex;align-items:baseline;gap:18px;justify-content:space-between;white-space:nowrap}
 .peek-line strong{font-size:13.5px;font-weight:630;text-overflow:ellipsis;overflow:hidden}
@@ -44,14 +45,10 @@ button{appearance:none}
 #complete:hover{background:#219167;color:white;border-color:transparent}
 @keyframes openTip{from{opacity:0;transform:translateY(-5px) scale(.93)}}
 #dropdown{max-width:calc(100vw - 18px);max-height:calc(100dvh - 44px)}
-.running-task{min-height:62px;grid-template-columns:42px minmax(0,1fr) max-content;gap:12px;padding:4px 3px}
-.running-task .captain-number{background:none;padding:0;height:auto}
-.running-task canvas,#chatMembers canvas{display:block}
+.running-task{min-height:62px;padding:4px 3px}
+#chatMembers canvas{display:block}
 .task-description strong,.task-runtime strong{font-size:14px}
-.task-description strong{display:inline-block;max-width:calc(100% - 65px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;vertical-align:bottom}
 .task-description span,.running-task p{font-size:12px}
-.task-description,.task-description p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.task-runtime{font-variant-numeric:tabular-nums}
 .task-runtime strong{font-weight:500}
 #chatConnection{color:var(--menu-muted)}
 .messages,.compose input{user-select:text}
@@ -103,7 +100,7 @@ button{appearance:none}
 #finder footer{padding:8px 16px;justify-content:space-between;font-size:12px;color:#6c6c71;gap:4px}
 #cycle{border:0;border-radius:20px;background:#8585921a;color:inherit;padding:4px 12px;white-space:nowrap}
 @media(prefers-color-scheme:dark){
- .desktop-scene #captainPeek,.desktop-scene #usageBubble{--glass-wash:#181920a3;--glass-light:#fff2;color:white}
+ .desktop-scene .demo-tip,.desktop-scene #usageBubble{--glass-wash:#181920a3;--glass-light:#fff2;color:white}
  #finder{background:#202125eb;color:white}#portraits{background:#191a1b}#finder footer{color:#ccc}
 }
 @media(max-width:1180px){.mac-left span:nth-last-child(-n+3),.mac-right svg:first-child{display:none}}
@@ -119,7 +116,8 @@ button{appearance:none}
  .menu-summary strong {font-size:min(15px,calc(167cqi / var(--length,8)))}
  .summary-count {font-size:min(24px,calc(95cqi / var(--length,8)))}
  #homeTabs button {font-size:12px;padding-inline:6px}
- .running-task{grid-template-columns:32px minmax(0,1fr) max-content;gap:7px}
+ .running-task{grid-template-columns:32px minmax(0,1fr) fit-content(38%);gap:7px}
+ .task-avatar canvas{max-height:32px}
  .task-description strong,.task-runtime strong{font-size:12px}
  .task-description p,.task-runtime p,.task-description span{font-size:10px}
  .usage-days{gap:2px}.usage-days button{font-size:9px;padding:3px 0}.usage-detail{gap:12px}.usage-detail li,.usage-detail li strong,.hour{font-size:10px}
@@ -127,10 +125,11 @@ button{appearance:none}
  .lookup input{width:60px}#titlebar{padding:0 10px}.lights{margin:0}
  .desk-files{top:112px}.desk-files button{width:76px}.desk-files img,.movie{width:56px;height:56px}.movie canvas{width:48px}
  .island .meter{font-size:12px;padding-right:7px}
- .desktop-scene #captainPeek{padding:9px 11px}.peek-line{gap:10px}
+ .desktop-scene .demo-tip{padding:9px 11px}.peek-line{gap:10px}
 }
 @media(hover:none){#complete{display:block}}
 @media(max-width:480px){
+ #captainRail{--top-slot:clamp(25px,10vw - 13px,32px)}
  .menu-summary {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;align-items:center}
  .menu-summary>div:first-child {grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
  .menu-summary>div:not(:first-child){display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline}
@@ -145,8 +144,9 @@ button{appearance:none}
  .usage-detail li,.usage-detail li strong{font-size:11px}
  .usage-label {flex-wrap:wrap}
  .usage-panel {gap:7px}
- .task-description strong {max-width:100%;display:block}
- .task-description span {margin:0;font-size:10px}
+ .task-heading {display:block}
+ .task-heading>* {display:block;max-width:100%}
+ .task-description span {max-width:100%;font-size:10px}
  .task-description p {font-size:10px}
  .task-runtime {max-width:85px}
  .task-runtime p {overflow:hidden;text-overflow:ellipsis}
@@ -157,7 +157,7 @@ button{appearance:none}
 }
 @media(max-width:365px){
  #homeTabs svg{display:none}
- #captainRail button{width:25px}.island .meter{font-size:11px;padding:0 5px;--group-gap:5px}
+ .island .meter{font-size:11px;padding:0 5px;--group-gap:5px}
  #titlebar>img{display:none}.lookup{padding:6px 7px;gap:4px}.lookup input{width:52px;min-width:0}
 }
 @media(max-height:570px){#finder{top:45px}#dock{padding:3px 8px 6px}#dock img{width:min(40px,7vw)}}

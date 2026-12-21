@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from build_toda_release import runtime
+from build_toda_release import build, runtime
 from publish_toda import REPO, release_info, verify_assets
 
 
@@ -28,6 +28,21 @@ class Publishing(unittest.TestCase):
 
     def test_read_only_verification(self):
         verify_assets(self.path, self.event, self.manifest)
+
+    def test_local_build_without_remote_digest(self):
+        root = self.path.parent.resolve()
+        names = ["release.json", "notch-preview.html", "tools/notch_usage.py", "assets/notch/updates.js"]
+        for name in names:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(json.dumps(self.manifest).encode() if name == "release.json" else b"test")
+        with patch("build_toda_release.ROOT", root), patch("build_toda_release.subprocess.check_output",
+                return_value="\0".join(names).encode()), patch("builtins.print") as output:
+            build()
+        archive = root / "output" / self.path.name
+        output.assert_called_with("SHA-256", hashlib.sha256(archive.read_bytes()).hexdigest())
+        del self.asset["digest"]
+        with self.assertRaisesRegex(SystemExit, "GitHub asset digest mismatch"):
+            verify_assets(self.path, self.event, self.manifest)
 
     def test_wrong_release_and_bad_asset(self):
         for field,value in (("draft",True),("prerelease",True),("tag_name","v1.0.3"),

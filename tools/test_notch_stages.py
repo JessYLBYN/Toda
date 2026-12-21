@@ -47,6 +47,69 @@ class StagesTest(unittest.TestCase):
             time.sleep(.005)
         self.assertFalse(self.rail.busy)
 
+    def test_local_grant_survives_new_route_without_sharing_plans(self):
+        self.grant(key="")
+        self.cfg.summary_provider="qwen"
+        self.assertEqual(self.cfg.allowed()["progress"],["codex"])
+        self.assertEqual(self.project()[0]["stages"][0]["label"],"检查布局")
+        self.settle()
+        self.invoke.assert_not_called()
+        self.grant("qwen")
+        self.project()
+        self.settle()
+        self.invoke.assert_called_once()
+
+    def test_private_action_summary_caching_and_rate_limit(self):
+        from notch_chat_store import ChatStore
+        from notch_activity import Activity
+        db = ChatStore(self.cfg.home / "chat.db")
+        self.task.pop("progress")
+        owner = "Captain-1"
+        act = Activity(db, owner, self.task["id"])
+        act.reply("正在检查任务列表。private full text")
+        act.tool("apply_patch")
+        act.reply("正在修改头像。private name")
+        Activity(db, owner, "another").reply("正在检查数据库。")
+        Activity(db, "Captain-2", self.task["id"]).reply("正在检查数据库。")
+        db.append(dict(author=owner, text="nope"),
+                  activity=dict(scope=self.task["id"],action="invalid",topic="private"))
+        def show(selected=owner):
+            batch = dict(tasks=[self.task], cursor=db.read(0)["cursor"])
+            self.rail.project(batch, selected, "zh-Hans", db)
+            self.settle()
+            return batch["tasks"][0].get("progress")
+        self.assertIsNone(show())
+        self.grant("kaon")
+        self.assertIsNone(show(None))
+        self.assertIsNone(show("Captain-2"))
+        self.invoke.assert_not_called()
+        self.assertIsNone(show())
+        payload = self.invoke.call_args.args[2]
+        rows = json.loads(payload["messages"][1]["content"])
+        self.assertEqual([v["text"] for v in rows], ["正在检查 · 任务列表", "正在修改 · 头像"])
+        self.assertNotIn("private", str(payload))
+        self.assertEqual(show()["step"], 2)
+        self.invoke.assert_called_once()
+        act.tool("run_tests")
+        self.assertIsNone(show())
+        self.invoke.assert_called_once()
+        self.grant(progress=False)
+        self.assertIsNone(show())
+        self.invoke.assert_called_once()
+
+    def test_scoped_desktop_consent(self):
+        self.cfg.summary_provider = "kaon"
+        self.cfg.save(dict(revision=self.cfg.read()["revision"], version="test",language="zh",
+                           progress=["codex", "claude"],usage=[]), summary_sources=["codex"])
+        self.task["agentId"] = "claude"
+        self.project()
+        self.settle()
+        self.invoke.assert_not_called()
+        self.task["agentId"] = "codex"
+        self.project()
+        self.settle()
+        self.invoke.assert_called_once()
+
     def test_provider_contracts_usage_dedup_and_current_step(self):
         for key in PROVIDERS:
             self.grant(key)
@@ -145,6 +208,111 @@ class StagesTest(unittest.TestCase):
             self.assertEqual(default,self.project())
             self.invoke.assert_called_once()
         self.assertIsNone(plan(dict(progress=dict(step=True,steps=["step"]))))
+
+    def test_kaon_recovers_once_and_caches_validated_backup(self):
+        self.cfg.env.pop("TODA_KAON_MODEL", None)
+        primary = PROVIDERS["kaon"].model
+        backup = "kaon/claude-haiku-4-5-20251001"
+        reply = response("kaon", 2, self.text)
+        cut = response("kaon", 1, self.text)
+        cut["choices"][0]["finish_reason"] = "length"
+        for failure in (ChatError(502, "model_limit"), ChatError(502, "model_unavailable"),
+                        ChatError(502, "model_rejected"), TimeoutError(), [], {},
+                        response("kaon", 1, "bad json"), response("kaon", 1, "[]"), cut):
+            with self.subTest(reason=type(failure).__name__):
+                self.grant("kaon")
+                self.invoke.reset_mock()
+                self.invoke.side_effect = [failure, reply]
+                local, old = self.project()
+                self.assertEqual(local["stages"][0]["label"], "检查布局")
+                self.settle()
+                rendered, new = self.project()
+                self.assertNotEqual(new, old)
+                self.assertEqual(rendered["stages"][0]["label"], "查布局")
+                self.assertEqual(self.project()[0], rendered)
+                self.assertEqual(self.invoke.call_count, 2)
+                first, second = self.invoke.call_args_list
+                self.assertTrue(first.args[:2] == second.args[:2])
+                self.assertEqual(first.args[2]["model"], primary)
+                self.assertEqual(second.args[2]["model"], backup)
+                self.assertEqual(first.args[2]["messages"], second.args[2]["messages"])
+                self.assertTrue(all(c.kwargs["timeout"] == 6 for c in (first, second)))
+                self.assertNotIn("private", str(second.args[2]))
+
+    def test_usage_accounts_for_both_responses_and_caches_failure(self):
+        self.cfg.env.pop("TODA_KAON_MODEL", None)
+        self.grant("kaon")
+        self.invoke.side_effect = [response("kaon", i, "not json") for i in [1, 2]]
+        raw, _ = self.project()
+        self.settle()
+        for _ in range(4):
+            self.assertEqual(self.project()[0], raw)
+        self.assertEqual(self.invoke.call_count, 2)
+        log = self.cfg.path.parent / "kaon.jsonl"
+        records = [json.loads(line) for line in log.read_text().splitlines()]
+        self.assertEqual([r["model"] for r in records],
+                         ["kaon/gemini-3.1-flash-lite", "kaon/claude-haiku-4-5-20251001"])
+        self.assertEqual(sum(r["input"]+r["output"] for r in records), 30)
+        self.assertNotIn("检查", log.read_text())
+
+    def test_no_backup_for_invalid_access_credit_or_refusal(self):
+        blocked = response("kaon", 1, "")
+        blocked["choices"][0]["finish_reason"] = "content_filter"
+        refused = response("kaon", 1, "")
+        refused["choices"][0]["message"]["refusal"] = "request declined"
+        for failure in (ChatError(502, "model_auth"), ChatError(502, "model_credit"), blocked, refused):
+            self.grant("kaon")
+            self.invoke.reset_mock()
+            self.invoke.side_effect = [failure, response("kaon", 2, self.text)]
+            first = self.project()
+            self.settle()
+            self.assertEqual(first, self.project())
+            self.invoke.assert_called_once()
+
+    def test_revoke_switch_or_close_during_first_attempt_cancels_backup(self):
+        for change in ("revoke", "switch", "close"):
+            self.grant("kaon")
+            entered, release = threading.Event(), threading.Event()
+            def wait_for_change(*args, **kwargs):
+                entered.set()
+                release.wait(3)
+                raise ChatError(502, "model_unavailable")
+            self.invoke.reset_mock()
+            self.invoke.side_effect = wait_for_change
+            self.project()
+            self.assertTrue(entered.wait(1))
+            if change == "revoke":
+                self.grant("kaon", progress=False)
+            elif change == "switch":
+                self.task["id"] = uuid4().hex
+                self.project()
+            else:
+                self.project(None)
+            release.set()
+            self.settle()
+            self.invoke.assert_called_once()
+
+    def test_observed_steps_use_backup_and_keep_current_position(self):
+        from notch_activity import Activity
+        from notch_chat_store import ChatStore
+        self.cfg.env.pop("TODA_KAON_MODEL", None)
+        self.grant("kaon")
+        self.task.pop("progress")
+        db = ChatStore(self.cfg.home/"markers.db")
+        agent = Activity(db, "Captain-1", self.task["id"])
+        agent.reply("正在检查任务列表。private context")
+        agent.reply("正在验证头像。private context")
+        self.invoke.side_effect = [TimeoutError(), response("kaon", 2, self.text)]
+        def show():
+            batch = dict(tasks=[self.task], cursor=db.read(0)["cursor"])
+            self.rail.project(batch,"Captain-1","zh-Hans",db)
+            self.settle()
+            return batch["tasks"][0].get("progress")
+        self.assertIsNone(show())
+        self.assertEqual(show(), dict(stages=json.loads(self.text, object_hook=lambda v:
+            dict(label=v["label"], detail=v["detail"])), step=2))
+        self.assertEqual(self.invoke.call_count, 2)
+        self.assertNotIn("private", str(self.invoke.call_args.args[2]))
 
     def test_codex_only_live_plan_with_explicit_current(self):
         chat = CodexChat("thread", "01-curious", Mock())

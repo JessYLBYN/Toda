@@ -174,12 +174,14 @@ class ChatStore:
         with closing(self.connect()) as db:
             return self._prior_or_quote(db, message, digest)
 
-    def append(self, data, *, choice=None):
+    def append(self, data, *, choice=None, activity=None):
         message, blobs, digest = parse_message(data)
         # Only the attached agent can create an actionable request. Never accept
         # a request ID or options supplied by a generic inbox POST.
         if choice is not None:
             message["choice"] = choice
+        if activity is not None:
+            message["activity"] = activity
         client_id = message.get("clientId")
         with closing(self.connect()) as db, db:
             # Resolve retries and quotes in the same transaction as the attachment bytes.
@@ -264,6 +266,21 @@ class ChatStore:
             if choices:
                 result["choices"] = choices
             return result
+
+    def activity(self, thread, scope, cursor):
+        """Read only server-inserted markers for a single captain and turn."""
+        if not valid_thread(thread) or not scope or not valid_id(cursor):
+            return []
+        markers = []
+        with closing(self.connect()) as db:
+            for payload, in db.execute("SELECT payload FROM messages WHERE id <= ? ORDER BY id", (cursor,)):
+                message = json.loads(payload)
+                if message["author"] != thread or message.get("requiresConfirmation"):
+                    continue
+                marker = message.get("activity")
+                if marker and marker.get("scope") == scope:
+                    markers.append(marker)
+        return markers
 
     def attachment(self, entry_id, position):
         with closing(self.connect()) as db:
