@@ -2,9 +2,17 @@
 
 Toda 把编程任务放在桌面边缘。展开面板即可查看最近 24 小时的任务列表、最近七天的 Token 用量和小队长的私聊进度。
 
-## 下载安装包
+## 正式版 v1.0.2
 
-[桌面预览版 v1.0.2-preview.1](https://github.com/JessYLBYN/Toda/releases/tag/v1.0.2-preview.1) 可以直接下载安装。无需另装 Python。更新前请先退出原来的 Toda。
+**[下载 Toda v1.0.2 便携版 ZIP](https://github.com/JessYLBYN/Toda/releases/download/v1.0.2/Toda-v1.0.2.zip)** · [查看更新说明和校验值](https://github.com/JessYLBYN/Toda/releases/tag/v1.0.2)
+
+需要 Python 3.9 或更高版本。先退出旧版，将 ZIP 解压到新目录，进入 `Toda` 文件夹。macOS 和 Linux 运行 `python3 tools/notch_usage.py`，Windows 运行 `py -3 tools/notch_usage.py`。在浏览器打开终端显示的本机地址，使用期间保持终端开启。
+
+v1.0.1 用户首次升级需手动下载。Mac 和 Windows 的正式安装包将在完成签名验证后另行提供。当前便携版不会触发桌面预览版的更新提醒。
+
+## 桌面预览版
+
+[v1.0.2-preview.1](https://github.com/JessYLBYN/Toda/releases/tag/v1.0.2-preview.1) 是较早的桌面预览版，无需另装 Python，未包含本次正式版的全部改动。更新前请先退出原来的 Toda。
 
 | 平台 | 安装包 | 使用条件 |
 | --- | --- | --- |
