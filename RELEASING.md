@@ -12,6 +12,12 @@
 4. 先建 GitHub 预发布草稿。上传同一源码版本的 PKG、MSI 和 SHA256SUMS.txt，核对 GitHub 的附件摘要和标题后发布，注明未签名、未公证及系统要求。以未登录状态下载复核。对正式版本，先移除 `preview`，使用正式签名流程，禁止将预览附件改名冒充正式签名包。
 5. 用 `node tools/test_notch_updates.cjs --windows`、`--macos` 和无参数分别验证更新链接。Windows 客户端只接受同一仓库下对应正式版本的 `Toda-v版本号-Windows-x64.msi`，正式签名和分发需要另行配置。
 
+## 正式版本的 Windows 安装测试
+
+在不含 `preview` 的正式版本上运行同一个 Windows 工作流或执行 `python -B tools/windows/build.py`，只生成带有 `unsigned-test` 标记的测试包。例如 `Toda-v1.0.2-unsigned-test-Windows-x64.msi`。工作流检查文件名、安装后的程序版本和快捷方式，启动应用后卸载。测试包不带发布者签名，不能改名上传到正式 Release。正式分发仍需单独签名并验证。
+
+测试包使用源码中的版本号。正式签名包发布后，测试用户需手动安装同版本的签名包。
+
 ## Mac 打包与验证
 
 使用安装了 Xcode、Python 3.11+ 和 uv 的 Mac。构建时 uv 会在项目的 `.build/mac-python` 下准备固定版本的两套 CPython，应用内置通用二进制和标准库。构建脚本从当前工作区中挑选 Git 跟踪的运行文件，不会复用已有的发行 ZIP。正式构建请使用干净的发布提交。

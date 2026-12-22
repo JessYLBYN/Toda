@@ -1,4 +1,5 @@
-"""Build the per-user x64 MSI with the Windows SDK tools on the GitHub runner."""
+"""Build an unsigned Windows x64 test or preview MSI, never a release installer."""
+import argparse
 from hashlib import sha256
 import json
 import os
@@ -137,12 +138,25 @@ def installer(payload, version, display):
     return ET.ElementTree(root)
 
 
+def unsigned_version(manifest):
+    version = manifest["version"]
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise ValueError("Invalid version.")
+    # Keep the installed manifest intact. An unsigned build of a stable tag
+    # must never have the filename used by the desktop updater.
+    if "preview" not in manifest:
+        return f"v{version}-unsigned-test", 0
+    preview = manifest["preview"]
+    if type(preview) is not int or preview < 1:
+        raise ValueError("Invalid preview number.")
+    return f"v{version}-preview.{preview}", preview
+
+
 def main():
+    argparse.ArgumentParser(description=__doc__).parse_args()
     manifest = json.loads((ROOT / "release.json").read_bytes())
-    version, preview = manifest["version"], manifest.get("preview")
-    if not VERSION.fullmatch(version) or type(preview) is not int or preview < 1:
-        raise ValueError("Unsigned Windows builds require an explicit preview number.")
-    tag = f"v{version}-preview.{preview}"
+    tag, revision = unsigned_version(manifest)
+    version = manifest["version"]
     output = ROOT / "output" / f"Toda-{tag}-Windows-x64.msi"
     output.parent.mkdir(exist_ok=True)
     if output.exists():
@@ -156,13 +170,14 @@ def main():
         fetch(WEBVIEW, work/"webview.zip")
         stage(payload, work/"python.zip", work/"webview.zip")
         (work/"Version.cs").write_text(
-            f'[assembly:System.Reflection.AssemblyVersion("{version}.{preview}")]\n'
+            f'[assembly:System.Reflection.AssemblyVersion("{version}.{revision}")]\n'
             f'[assembly:System.Reflection.AssemblyInformationalVersion("{tag}")]\n')
         subprocess.run([csc,"/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001",
                         "/win32icon:Toda.ico","/out:Toda.exe","/r:System.Windows.Forms.dll","/r:System.Drawing.dll",
                         "/r:System.Web.Extensions.dll","/r:Microsoft.Web.WebView2.Core.dll",
                         "/r:Microsoft.Web.WebView2.WinForms.dll",work/"Version.cs",SRC/"Toda.cs"],cwd=payload,check=True)
-        tree = installer(payload, version, "Toda " + tag)
+        display = f"Toda v{version} (unsigned test)" if revision == 0 else "Toda " + tag
+        tree = installer(payload, version, display)
         tree.write(work/"Toda.wxs", encoding="utf-8", xml_declaration=True)
         subprocess.run([wix/"candle.exe","-nologo","-arch","x64","Toda.wxs"],cwd=work,check=True)
         subprocess.run([wix/"light.exe","-nologo","-ext","WixUIExtension","-cultures:en-us","-out","Toda.msi","Toda.wixobj"],cwd=work,check=True)
