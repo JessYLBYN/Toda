@@ -17,26 +17,31 @@
   ['OpenCode','检查按钮文案','Gemini 3 Pro','waiting',308,'中英文文案已整理好，等你确认。',0],
   ['Cline','分析构建日志','GPT-5.1','thinking',93,'正在定位首次加载耗时最长的步骤。',0]
  ];
+ const projectDemo=document.body.hasAttribute('data-project');
+ if(projectDemo){
+  work[0][1]='从零上线桌面工时助手';
+  work[0][5]='为独立开发者找回切换项目时漏记的工时。';
+ }
  // Example plans belong to the tasks, so changing the cast only changes their appearance.
  const plans=[
   [8,
-   ['查看首页','确认首页有哪些卡片需要加入入场动画。'],
-   ['梳理动效','按阅读顺序安排卡片出现的先后。'],
-   ['记录耗时','测量从第一张卡片出现到最后一张显示完整需要多久。'],
-   ['设定起点','让卡片从最终位置下方轻轻浮起。'],
-   ['调节缓动','让卡片在快到位时逐渐减速，避免突然停下。'],
-   ['接入动画','为首页卡片接入逐张浮现的入场动画。'],
-   ['检查尾帧','回放整段动画，确认最后一张卡片出现得偏晚。'],
-   ['调整节奏','把卡片依次出现的间隔从 80 毫秒缩短到 40 毫秒。'],
-   ['小屏检查','在窄屏上确认最后一张卡片能完整显示。'],
-   ['检查掉帧','查看多张卡片同时运动时，画面是否流畅。'],
-   ['减弱动态','检查开启“减少动态效果”后，卡片能否直接显示。'],
-   ['对比回放','对照调整前后的录屏，检查节奏是否更轻快。'],
-   ['交付预览','整理可供确认的预览和本次改动说明。']],
-  [3,['整理配色','确定深色背景与文字颜色。'],['适配导航','调整顶部导航的底色。'],['核对图标','逐个核对图标在深色背景上的对比度。'],['切换测试','检查切换外观时的显示效果。']],
-  [4,['读取记录','读取本地会话索引。'],['对齐记录','按消息编号去重。'],['增量同步','只同步上次更新后的消息。'],['断线重连','验证网络恢复后能否补齐缺失的消息。']],
-  [2,['整理文案','整理中英文按钮文案。'],['等你确认','确认中文和英文按钮的最终措辞。'],['更新按钮','替换两种语言下的按钮文案。']],
-  [1,['分析日志','查找首次加载耗时最长的步骤。'],['定位原因','对比各个步骤的构建耗时。'],['整理建议','列出可以缩短构建时间的调整。']]
+   ['筛选首页卡片 安排入场动画','确认首页有哪些卡片需要加入入场动画。'],
+   ['按阅读顺序 排列卡片入场','按阅读顺序安排卡片出现的先后。'],
+   ['测量首页卡片 入场总耗时','测量从第一张卡片出现到最后一张显示完整需要多久。'],
+   ['首页卡片 从下方向上浮','让卡片从最终位置下方轻轻浮起。'],
+   ['让首页卡片 到位前减速','让卡片在快到位时逐渐减速，避免突然停下。'],
+   ['让首页卡片 逐张淡入','为首页卡片接入逐张浮现的入场动画。'],
+   ['回放检查 末张卡片延迟','回放整段动画，确认最后一张卡片出现得偏晚。'],
+   ['缩短首页卡片 入场间隔','把卡片依次出现的间隔从 80 毫秒缩短到 40 毫秒。'],
+   ['窄屏下检查 卡片是否截断','在窄屏上确认最后一张卡片能完整显示。'],
+   ['多卡片入场 排查画面掉帧','查看多张卡片同时运动时，画面是否流畅。'],
+   ['减少动态时 验证卡片显示','检查开启“减少动态效果”后，卡片能否直接显示。'],
+   ['对比录屏 核对入场节奏','对照调整前后的录屏，检查节奏是否更轻快。'],
+   ['整理首页动画 供用户预览','整理可供确认的预览和本次改动说明。']],
+  [3,['为深色模式 选择文字配色','确定深色背景与文字颜色。'],['切到深色时 调整导航底色','调整顶部导航的底色。'],['在深色背景 检查图标反差','逐个核对图标在深色背景上的对比度。'],['切换外观 检查导航显示','检查切换外观时的显示效果。']],
+  [4,['同步前读取 本机会话索引','读取本地会话索引。'],['按消息编号 去除重复记录','按消息编号去重。'],['只同步上次 更新后的消息','只同步上次更新后的消息。'],['网络恢复后 核对缺失消息','验证网络恢复后能否补齐缺失的消息。']],
+  [2,['对照中英文 整理按钮文案','整理中英文按钮文案。'],['等你确认 双语按钮用词','确认中文和英文按钮的最终措辞。'],['按确认结果 更新双语按钮','替换两种语言下的按钮文案。']],
+  [1,['查构建日志 定位加载瓶颈','查找首次加载耗时最长的步骤。'],['对比各步骤 首次构建耗时','对比各个步骤的构建耗时。'],['按耗时整理 构建提速建议','列出可以缩短构建时间的调整。']]
  ].map(([step,...rows])=>({step,stages:rows.map(([label,detail])=>({label,detail}))}));
  const initial=[8,12,3,1,2],groups=[initial,[9,10,11,13,14],[5,6,7,8,12]];
  const agentIds=['codex','cursor','claude','opencode','cline'];
@@ -67,7 +72,8 @@
   return rows;
  }
  let list=tasks(initial),buttons=new Map(),active=null,delay,groupIndex=0,lastFrame=-100,exiting=null;
- const sorted=rows=>[...rows].filter(t=>t.active!==false).sort((a,b)=>a.startedAt-b.startedAt);
+ const sorted=rows=>rows.filter(t=>t.active!==false&&!['completed','cancelled','ended','done'].includes(String(t.status).toLowerCase()))
+  .sort((a,b)=>a.startedAt-b.startedAt||String(a.id).localeCompare(String(b.id)));
  const messages=[
   {author:tag(list[2]),kind:'status',text:list[2].description},
   {author:tag(list[1]),kind:'status',text:list[1].description},
@@ -76,8 +82,10 @@
   {author:tag(list[3]),requiresConfirmation:true,text:'英文版用哪个按钮文案？',
    choice:{key:'demo-en',questions:[{question:'英文版用哪个按钮文案？',options:[
     {label:'Get started',description:'引导新用户完成首次设置。'},{label:'Continue',description:'继续上次未完成的设置。'}]}]}},
-  {author:tag(list[0]),kind:'status',text:'开始优化首页动效'},
-  {author:'You',threadId:tag(list[0]),text:'节奏再轻快一点，最后一张别等太久。'},
+  {author:tag(list[0]),kind:'status',text:projectDemo?'开始设计桌面工时助手':'开始优化首页动效'},
+  {author:'You',threadId:tag(list[0]),text:projectDemo?
+    '给独立开发者做一款桌面工时助手。先调研漏记场景，确定技术路线和核心卖点，再打通计时、提醒和补记，最后开发、验证、上线。':
+    '节奏再轻快一点，最后一张别等太久。'},
  ].filter(m=>m.kind!=='status'||sharesProgress(list.findIndex(t=>tag(t)===m.author)));
  const canvas=(size,pixels=size*2)=>{
    const c=document.createElement('canvas');c.width=c.height=pixels;c.style.width=c.style.height=size+'px';
@@ -214,13 +222,21 @@
  // Detach the exact current drawing. The motion and opacity use one exit clock.
  function finish(t=active){
   if(!t||!list.includes(t)||exiting)return;
-  const b=buttons.get(t.id),c=b.querySelector('canvas'),start=(notch.dataset.dock&&t===active?peek.querySelector('canvas'):c).getBoundingClientRect();
+  completed.unshift({...t,active:false,status:'Completed',endedAt:stamp()});
+  list=list.filter(x=>x!==t);
+  el('announce').textContent=t.title+'已完成';
+  const b=buttons.get(t.id);
+  // A shared captain stays on the edge until the last task finishes.
+  if(!b||list.some(x=>x.captainId===t.captainId)){
+   if(active===t)hide();
+   publish();return;
+  }
+  const c=b.querySelector('canvas'),start=(notch.dataset.dock&&t===active?peek.querySelector('canvas'):c).getBoundingClientRect();
   const end=rail.getBoundingClientRect(),left=start.left+start.width/2,top=start.top+start.height/2;
   hide();c.className='depart';c.style.cssText='left:'+start.left+'px;top:'+start.top+'px;width:'+start.width+'px;height:'+start.height+'px';
   el('desktopScene').append(c);
   exiting={c,t};
-  completed.unshift({...t,active:false,status:'Completed',endedAt:stamp()});
-  list=list.filter(x=>x!==t);publish();
+  publish();
   const dx=end.left+8-left,dy=end.bottom-top;
   const a=c.animate([
    {transform:'translate(0,0) scale(1)',opacity:1},
@@ -228,7 +244,6 @@
    {transform:'translate('+dx+'px,'+dy+'px) scale(.08)',opacity:0}
   ],{duration:reduceMotion.matches?1:580,easing:'cubic-bezier(.35,0,.33,1)',fill:'forwards'});
   a.onfinish=()=>{c.remove();exiting=null};
-  el('announce').textContent=t.title+'已完成';
  }
  function setGroup(i){
   hide();completed=[];groupIndex=i%groups.length;list=tasks(groups[groupIndex]);publish();
@@ -291,7 +306,17 @@
     return {...day,input,output,total,hours,agents,models};
    });
    const idle=[{id:'workbuddy',name:'WorkBuddy',state:'idle'},{id:'antigravity',name:'Antigravity CLI',state:'idle'}];
-   desk.updateUsage({sources:visible.concat(idle.filter(s=>enabled.includes(s.id))),days:filtered,asOf:stamp()});
+   // Simulated output follows the same hourly distribution as the sample totals.
+   // The app uses individual timestamped records from UsageCollector instead.
+   const asOf=stamp(),start=new Date(asOf-86400000),hour=start.getHours();
+   const prior=filtered.find(d=>d.date===dayKey(start)),today=filtered.at(-1);
+   let output24h=today.output;
+   if(prior?.total && prior!==today){
+    const tail=prior.hours.slice(hour+1).reduce((a,b)=>a+b,0)+prior.hours[hour]*(1-start.getMinutes()/60);
+    output24h+=Math.round(prior.output*tail/prior.total);
+   }
+   desk.updateUsage({sources:visible.concat(idle.filter(s=>enabled.includes(s.id))),days:filtered,
+    output24h:visible.length?output24h:null,asOf});
   }
   window.addEventListener('toda:connections',()=>{
    for(const t of list){

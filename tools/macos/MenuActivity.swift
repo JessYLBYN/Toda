@@ -1,6 +1,29 @@
 import AppKit
 import ApplicationServices
 
+// visibleFrame can reserve the camera housing even when the menu bar has slid
+// away. Inspect only the layer, opacity and bounds of the primary screen's bar.
+enum TopMenuBar {
+    static func isVisible(width:CGFloat,windows:[[String:Any]]) -> Bool {
+        let level=Int(CGWindowLevelForKey(.mainMenuWindow))
+        return windows.contains { row in
+            guard row[kCGWindowLayer as String] as? Int == level,
+                  (row[kCGWindowAlpha as String] as? CGFloat ?? 1)>0,
+                  let b=row[kCGWindowBounds as String] as? [String:CGFloat],
+                  let x=b["X"],let y=b["Y"],let w=b["Width"],let h=b["Height"]
+            else{return false}
+            // Quartz places the primary screen at (0,0) in logical points.
+            return abs(x)<=1 && abs(y)<=1 && abs(w-width)<=2 && (16...80).contains(h)
+        }
+    }
+
+    static func sample(width:CGFloat) -> Bool? {
+        guard let rows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],
+                    kCGNullWindowID) as? [[String:Any]], !rows.isEmpty else{return nil}
+        return isVisible(width:width,windows:rows)
+    }
+}
+
 // The system may draw Live Activities inside the shared menu bar. They are
 // not standalone CGWindows. Read only their role and geometry, never labels.
 enum ActivityGeometry {

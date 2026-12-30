@@ -56,28 +56,46 @@ for source in sources:
    const name=first.agentRoutes[tag].name;
    assert(!JSON.stringify(first).includes(get(source)));
    await $('#chatMembers [data-thread="'+tag+'"]').click();
-   await route('defer');
+   await route('busy');
    assert((await $('#chatConnection').innerText()).includes(name));
    await $('#chatInput').fill('choose');
    await $('#sendButton').click();
-   await route('pending');
+   await $('#chatStatus').filter({hasText:'尚未发送'}).waitFor();
+   assert.equal(await $('#chatInput').inputValue(),'choose');
+   assert.equal(await $('#messages .message.own').count(),0);
    assert.deepEqual(received(source),[]);
    const rows=source==='claude'?[{type:'assistant',sessionId:get(source),timestamp:Date.now(),message:{content:'external result',stop_reason:'end_turn'}}]:
     source==='antigravity'?[{type:'PLANNER_RESPONSE',source:'MODEL',created_at:Date.now(),content:'external result',status:'DONE'}]:
     [{type:'turn_ended',status:'success'}];
    for(const row of rows)fs.appendFileSync(get(source+'-path'),JSON.stringify(row)+'\n');
+   await route('resume');
+   assert.equal(await $('#threadTask').textContent(),task.title);
+   assert(await $('#chatMembers [data-thread="'+tag+'"]').evaluate(el=>el.classList.contains('unassigned')));
+   assert.deepEqual(received(source),[]);
+   assert.equal(await $('#chatInput').inputValue(),'choose');
+   await $('#sendButton').click();
    await $('#messages .choice-option:visible').first().waitFor();
+   assert.equal(await $('#messages .message-delivery').count(),0);
    assert.deepEqual(received(source),['choose']);
    const custom=['cursor','grok-cli'].includes(source);
    if(custom){
-    await $('#messages .choice-custom input:visible').fill('Mint');
-    await $('#messages .choice-custom button:visible').click();
+    const answer=$('#messages .choice-custom input:visible');
+    await answer.fill('Mint');
+    for(const ime of [{isComposing:true},{keyCode:229}]){
+     const handled=await answer.evaluate((input,ime)=>{
+      const event=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,...ime});
+      return !input.dispatchEvent(event);
+     },ime);
+     assert.equal(handled,false,'IME Enter must be left to the input method');
+    }
+    assert.deepEqual(received(source),['choose']);
+    await answer.press('Enter');
    }else await $('#messages .choice-option:visible').last().click();
    await $('#messages .choice-card[data-choice-state=answered]:visible').last().waitFor();
    await route('resume');
    assert.deepEqual(received(source),['choose',custom?'Mint':'Green']);
    assert.doesNotMatch(await $('#messages').innerText(),/old replay|private reply|external result|private prompt/);
-   console.log('PASS',name,'automatic assignment, queued text, same session, reply, choice, quiet progress');
+   console.log('PASS',name,'automatic assignment, busy draft, direct delivery to same session, reply, choice, quiet progress');
   }
   assert.deepEqual(errors,[]);
  }finally{

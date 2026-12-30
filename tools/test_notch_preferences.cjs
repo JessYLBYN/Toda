@@ -25,7 +25,7 @@ async function checkFurfurThreads(browser,errors){
     !faces.every(i=>i.src.includes('/furfur-motion-01/')))throw Error('mixed or missing Furfur cast');
   }
   const tasks=notchCaptains.roster.map(({id},i)=>({...notchCaptains.demo()[0],
-   id:'task'+i,captainId:id,startedAt:1000+i}));
+   id:'task'+i,title:'Task '+i,captainId:id,startedAt:1000+i}));
   const batch={messages:[],localSenders:['Captain-22'],pendingChoices:{pick:false}};
   inbox({...batch,tasks:[],taskRevision:1},true);
   await check(13);
@@ -62,7 +62,19 @@ async function checkFurfurThreads(browser,errors){
   document.querySelectorAll('.choice-option')[1].click();
   inbox({...batch,tasks:[],taskRevision:3});await check(13);
   if(!row(30).classList.contains('unassigned'))throw Error('stale task');
-  inbox({...batch,tasks,taskRevision:4});await check(30);
+  inbox({...batch,tasks,taskRevision:4});await check(13);
+  if($('#taskTabs').children.length<2||$('#threadTask').textContent!==tasks[29].title||
+     $('#chatInput').value!==draft)throw Error('shared Furfur lost selected thread');
+  const titles=[];
+  for(const button of document.querySelectorAll('#chatMembers button')){
+   button.click();
+   for(const item of [...$('#taskTabs').children]){
+    $('#taskSwitcher').click();
+    if($('#taskTabs').hidden)throw Error('missing task menu');
+    item.click();titles.push($('#taskSwitcher').firstElementChild.textContent);
+   }
+  }
+  if(titles.length!==30||tasks.some(t=>!titles.includes(t.title)))throw Error('missing active tasks');
   if(new Set([...document.querySelectorAll('#captainRail img')].map(shape)).size!==5)throw Error('duplicate strip');
   const rotations=tasks.map((task,i)=>{
    inbox({...batch,tasks:[task],taskRevision:5+i});
@@ -143,7 +155,9 @@ async function checkFurfurThreads(browser,errors){
     assert(await page.evaluate(lang=>{
      const el=id=>document.getElementById(id),words=TodaI18n.preferences[lang];
      return TodaI18n.locale===lang&&Object.values(words).every(Boolean)&&
-      ['completed','cancelled','ended','inactive','noTasks'].every(k=>!!words[k])&&
+      ['completed','cancelled','ended','inactive','noTasks','rollingOutput','todayInput','todayTotal'].every(k=>!!words[k])&&
+      el('summaryPeriod').textContent===words.rollingOutput&&el('meterPeriod').textContent===words.rollingOutput&&
+      el('inputLabel').textContent===words.todayInput&&el('totalLabel').textContent===words.todayTotal&&
       !/24|٢٤|۲۴|২৪/.test([words.noTasks,el('listTab').title,el('runningTasks').getAttribute('aria-label'),
         getComputedStyle(el('listTab'),'::after').content].join(' '))&&
       (lang!=='zh-Hans'||words.taskList==='任务列表')&&(lang!=='zh-Hant'||words.taskList==='任務列表')&&

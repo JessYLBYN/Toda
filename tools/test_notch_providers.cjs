@@ -45,7 +45,7 @@ const server=spawn('python3',['-B','-c',script,home],{cwd:root,stdio:['ignore','
   const $=s=>page.locator(s),click=id=>$('#'+id).click();
   const choice=(key,type)=>$('input[name="'+type+'"][value="'+key+'"]');
   const captain=n=>$('[data-thread="Captain-'+n+'"]').click();
-  const waitTotal=value=>page.waitForFunction(v=>document.querySelector('#summaryCount').textContent===v,String(value));
+  const waitTotal=value=>page.waitForFunction(v=>document.querySelector('#totalValue').textContent===v,String(value));
   const keys=['qwen','kimi','deepseek','grok','kaon'];
   for(const origin of [null, 'https://example.org']){
    const headers={'X-Notch-Chat':'1','Content-Type':'application/json'};
@@ -83,6 +83,8 @@ const server=spawn('python3',['-B','-c',script,home],{cwd:root,stdio:['ignore','
   assert.equal((await send('/chat/inbox',{binding:'stale',author:'You',threadId:'Captain-1',text:'stale'})).status,409);
   await click('openHome');await click('usageTab');
   await waitTotal(75);
+  assert.equal(await $('#summaryCount').textContent(),'25');
+  assert.equal(await $('#inputValue').textContent(),'50');
   for(const k of keys)assert.equal(await $('[data-source="'+k+'"] strong').innerText(),'15');
   await $('#dropdown').screenshot({path:shot('usage')});
   await page.keyboard.press('Escape');

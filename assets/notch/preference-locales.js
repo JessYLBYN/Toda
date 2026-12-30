@@ -124,6 +124,43 @@
   ro:['Acasă','Lista de sarcini','Detalii de utilizare'],
   hu:['Kezdőlap','Feladatlista','Használati adatok']
  };
+ const usageSummary={
+  en:['Last 24 hours · Output tokens','Input today','Total today'],
+  'zh-Hans':['近 24 小时输出 Token','今日输入','今日总量'],
+  'zh-Hant':['近 24 小時輸出 Token','今日輸入','今日總量'],
+  ja:['過去24時間の出力トークン','今日の入力','今日の合計'],
+  ko:['지난 24시간 출력 토큰','오늘 입력','오늘 합계'],
+  fr:['Tokens de sortie sur 24 h','Entrée du jour','Total du jour'],
+  de:['Ausgabetokens in 24 Std.','Eingabe heute','Gesamt heute'],
+  es:['Tokens de salida en 24 h','Entrada de hoy','Total de hoy'],
+  'pt-BR':['Tokens de saída em 24 h','Entrada de hoje','Total de hoje'],
+  it:['Token in uscita nelle ultime 24 h','Input di oggi','Totale di oggi'],
+  nl:['Uitvoertokens in 24 uur','Invoer vandaag','Totaal vandaag'],
+  ru:['Токены вывода за 24 ч','Ввод сегодня','Всего сегодня'],
+  uk:['Токени виводу за 24 год','Ввід сьогодні','Усього за день'],
+  pl:['Tokeny wyjściowe z 24 h','Wejście dziś','Suma dziś'],
+  tr:['Son 24 saatte çıktı tokenları','Bugünkü giriş','Günlük toplam'],
+  ar:['رموز الإخراج خلال آخر 24 ساعة','إدخال اليوم','إجمالي اليوم'],
+  he:['טוקני פלט ב־24 השעות האחרונות','קלט היום','סה״כ היום'],
+  fa:['توکن‌های خروجی ۲۴ ساعت اخیر','ورودی امروز','مجموع امروز'],
+  hi:['पिछले 24 घंटे के आउटपुट टोकन','आज का इनपुट','आज का कुल'],
+  bn:['গত ২৪ ঘণ্টার আউটপুট টোকেন','আজকের ইনপুট','আজকের মোট'],
+  id:['Token keluaran 24 jam terakhir','Input hari ini','Total hari ini'],
+  vi:['Token đầu ra trong 24 giờ qua','Đầu vào hôm nay','Tổng hôm nay'],
+  th:['โทเคนขาออกใน 24 ชม. ล่าสุด','อินพุตวันนี้','ยอดรวมวันนี้'],
+  ms:['Token output 24 jam terakhir','Input hari ini','Jumlah hari ini'],
+  fil:['Mga output token sa huling 24 oras','Input ngayon','Kabuuan ngayon'],
+  sv:['Utdatatoken senaste 24 h','Indata i dag','Totalt i dag'],
+  da:['Outputtokens de sidste 24 timer','Input i dag','I alt i dag'],
+  nb:['Utdata-tokener siste 24 t','Inndata i dag','Totalt i dag'],
+  fi:['Tulostokenit viimeisen 24 h aikana','Syöte tänään','Yhteensä tänään'],
+  cs:['Výstupní tokeny za 24 h','Dnešní vstup','Dnes celkem'],
+  el:['Token εξόδου τελευταίου 24ώρου','Είσοδος σήμερα','Σύνολο σήμερα'],
+  ro:['Tokeni de ieșire în ultimele 24 h','Intrare azi','Total azi'],
+  hu:['Kimeneti tokenek az elmúlt 24 órában','Mai bemenet','Ma összesen']
+ };
+ for(const [code,[rollingOutput,todayInput,todayTotal]] of Object.entries(usageSummary))
+  Object.assign(window.TodaI18n.preferences[code],{rollingOutput,todayInput,todayTotal});
  const history={
   en:'Completed|Stopped|Ended|Inactive|No tasks yet',
   'zh-Hans':'已完成|已中止|已结束|暂无活动|暂无任务',
@@ -207,7 +244,7 @@
   Object.assign(window.TodaI18n.preferences[code],{skinTab,orderTab,generalTab,edgeTop,edgeBottom,edgeLeft,edgeRight,orderHint});
 })();
 
-// Task conversations never go through the summary provider.
+// Enabling API usage alone never grants access to task conversations.
 (() => {
  const routes={
   "en":["No agent session connected", "Local inbox only", "API usage covers imported records and Toda summaries. It does not connect your chats."],
@@ -410,44 +447,121 @@
 // A discovered session may need to finish a native turn before Toda can resume it.
 (() => {
  const text={
-  en:'Send to original chat|Send after this turn|Delivery unconfirmed · Check CLI login and session',
-  'zh-Hans':'发送至原会话|当前轮次结束后发送|未确认送达，请检查 CLI 登录和会话',
-  'zh-Hant':'傳送至原對話|本輪結束後傳送|未確認送達，請檢查 CLI 登入和對話',
-  ja:'元の会話に送信|このターンの終了後に送信|配信未確認 · CLI のログインとセッションを確認',
-  ko:'기존 대화로 보내기|이번 턴 후에 보내기|전송 미확인 · CLI 로그인 및 세션 확인',
-  fr:'Envoyer au chat initial|Envoyer après ce tour|Envoi non confirmé · Vérifiez la connexion CLI et la session',
-  de:'An ursprünglichen Chat senden|Nach dieser Runde senden|Zustellung unbestätigt · CLI-Anmeldung und Sitzung prüfen',
-  es:'Enviar al chat original|Enviar tras este turno|Envío sin confirmar · Revisa el acceso a la CLI y la sesión',
-  'pt-BR':'Enviar ao chat original|Enviar após este turno|Envio não confirmado · Confira o login da CLI e a sessão',
-  it:'Invia alla chat originale|Invia dopo questo turno|Invio non confermato · Verifica accesso CLI e sessione',
-  nl:'Naar oorspronkelijke chat sturen|Na deze beurt sturen|Bezorging onbevestigd · Controleer CLI-login en sessie',
-  ru:'В исходный чат|Отправить после этого шага|Доставка не подтверждена · Проверьте вход в CLI и сеанс',
-  uk:'У початковий чат|Надіслати після цього кроку|Доставку не підтверджено · Перевірте вхід у CLI та сеанс',
-  pl:'Wyślij do pierwotnego czatu|Wyślij po tej turze|Brak potwierdzenia · Sprawdź logowanie do CLI i sesję',
-  tr:'İlk sohbete gönder|Bu turdan sonra gönder|Teslimat doğrulanmadı · CLI girişini ve oturumu denetleyin',
-  ar:'إرسال إلى المحادثة الأصلية|إرسال بعد هذه الجولة|لم يتأكد التسليم · تحقق من تسجيل الدخول إلى CLI والجلسة',
-  he:'שליחה לשיחה המקורית|שליחה בסיום הסבב|המסירה לא אושרה · יש לבדוק את הכניסה ל־CLI ואת ההפעלה',
-  fa:'ارسال به گفتگوی اصلی|ارسال پس از این نوبت|تحویل تأیید نشد · ورود به CLI و نشست را بررسی کنید',
-  hi:'मूल चैट में भेजें|इस चरण के बाद भेजें|डिलीवरी की पुष्टि नहीं हुई · CLI लॉगिन और सत्र जाँचें',
-  bn:'মূল চ্যাটে পাঠান|এই ধাপের পরে পাঠান|ডেলিভারি নিশ্চিত হয়নি · CLI লগইন ও সেশন দেখুন',
-  id:'Kirim ke obrolan asli|Kirim setelah giliran ini|Pengiriman belum dikonfirmasi · Periksa login CLI dan sesi',
-  vi:'Gửi vào cuộc trò chuyện gốc|Gửi sau lượt này|Chưa xác nhận gửi · Kiểm tra đăng nhập CLI và phiên',
-  th:'ส่งไปยังแชตเดิม|ส่งหลังจบรอบนี้|ยังไม่ยืนยันการส่ง · ตรวจสอบการเข้าสู่ระบบ CLI และเซสชัน',
-  ms:'Hantar ke sembang asal|Hantar selepas giliran ini|Penghantaran belum disahkan · Semak log masuk CLI dan sesi',
-  fil:'Ipadala sa orihinal na chat|Ipadala pagkatapos ng hakbang na ito|Di kumpirmado · Suriin ang login sa CLI at session',
-  sv:'Skicka till ursprunglig chatt|Skicka efter denna tur|Leverans obekräftad · Kontrollera CLI-inloggning och session',
-  da:'Send til oprindelig chat|Send efter denne tur|Levering ikke bekræftet · Tjek CLI-login og session',
-  nb:'Send til opprinnelig chat|Send etter denne runden|Levering ubekreftet · Sjekk CLI-pålogging og økt',
-  fi:'Lähetä alkuperäiseen keskusteluun|Lähetä vuoron jälkeen|Toimitusta ei vahvistettu · Tarkista CLI-kirjautuminen ja istunto',
-  cs:'Odeslat do původního chatu|Odeslat po tomto kole|Doručení nepotvrzeno · Zkontrolujte přihlášení do CLI a relaci',
-  el:'Αποστολή στην αρχική συνομιλία|Αποστολή μετά τον γύρο|Μη επιβεβαιωμένη παράδοση · Ελέγξτε τη σύνδεση CLI και τη συνεδρία',
-  ro:'Trimite în conversația inițială|Trimite după această tură|Livrare neconfirmată · Verifică autentificarea CLI și sesiunea',
-  hu:'Küldés az eredeti csevegésbe|Küldés a kör után|Kézbesítés nincs megerősítve · Ellenőrizd a CLI-belépést és a munkamenetet'
+  en:'Send to original chat|Busy · Send again when idle|Delivery unconfirmed · Check CLI login and session',
+  'zh-Hans':'发送至原会话|执行中，空闲后可发送|未确认送达，请检查 CLI 登录和会话',
+  'zh-Hant':'傳送至原對話|執行中，閒置後可傳送|未確認送達，請檢查 CLI 登入和對話',
+  ja:'元の会話に送信|実行中です。終了後に送信できます|配信未確認 · CLI のログインとセッションを確認',
+  ko:'기존 대화로 보내기|실행 중 · 완료 후 전송 가능|전송 미확인 · CLI 로그인 및 세션 확인',
+  fr:'Envoyer au chat initial|En cours · Envoyez après la fin|Envoi non confirmé · Vérifiez la connexion CLI et la session',
+  de:'An ursprünglichen Chat senden|Beschäftigt · Nach Abschluss senden|Zustellung unbestätigt · CLI-Anmeldung und Sitzung prüfen',
+  es:'Enviar al chat original|En curso · Envía al finalizar|Envío sin confirmar · Revisa el acceso a la CLI y la sesión',
+  'pt-BR':'Enviar ao chat original|Em andamento · Envie ao concluir|Envio não confirmado · Confira o login da CLI e a sessão',
+  it:'Invia alla chat originale|In corso · Invia al termine|Invio non confermato · Verifica accesso CLI e sessione',
+  nl:'Naar oorspronkelijke chat sturen|Bezig · Verzend na afloop|Bezorging onbevestigd · Controleer CLI-login en sessie',
+  ru:'В исходный чат|Занято · Отправьте после завершения|Доставка не подтверждена · Проверьте вход в CLI и сеанс',
+  uk:'У початковий чат|Зайнято · Надішліть після завершення|Доставку не підтверджено · Перевірте вхід у CLI та сеанс',
+  pl:'Wyślij do pierwotnego czatu|W toku · Wyślij po zakończeniu|Brak potwierdzenia · Sprawdź logowanie do CLI i sesję',
+  tr:'İlk sohbete gönder|Meşgul · Bitince gönderin|Teslimat doğrulanmadı · CLI girişini ve oturumu denetleyin',
+  ar:'إرسال إلى المحادثة الأصلية|قيد التنفيذ · أرسل بعد الانتهاء|لم يتأكد التسليم · تحقق من تسجيل الدخول إلى CLI والجلسة',
+  he:'שליחה לשיחה המקורית|בביצוע · אפשר לשלוח בסיום|המסירה לא אושרה · יש לבדוק את הכניסה ל־CLI ואת ההפעלה',
+  fa:'ارسال به گفتگوی اصلی|در حال اجرا · پس از پایان ارسال کنید|تحویل تأیید نشد · ورود به CLI و نشست را بررسی کنید',
+  hi:'मूल चैट में भेजें|व्यस्त · काम पूरा होने पर भेजें|डिलीवरी की पुष्टि नहीं हुई · CLI लॉगिन और सत्र जाँचें',
+  bn:'মূল চ্যাটে পাঠান|ব্যস্ত · কাজ শেষ হলে পাঠান|ডেলিভারি নিশ্চিত হয়নি · CLI লগইন ও সেশন দেখুন',
+  id:'Kirim ke obrolan asli|Sedang bekerja · Kirim setelah selesai|Pengiriman belum dikonfirmasi · Periksa login CLI dan sesi',
+  vi:'Gửi vào cuộc trò chuyện gốc|Đang chạy · Gửi khi hoàn tất|Chưa xác nhận gửi · Kiểm tra đăng nhập CLI và phiên',
+  th:'ส่งไปยังแชตเดิม|กำลังทำงาน · ส่งเมื่อเสร็จแล้ว|ยังไม่ยืนยันการส่ง · ตรวจสอบการเข้าสู่ระบบ CLI และเซสชัน',
+  ms:'Hantar ke sembang asal|Sedang berjalan · Hantar selepas selesai|Penghantaran belum disahkan · Semak log masuk CLI dan sesi',
+  fil:'Ipadala sa orihinal na chat|Abala · Ipadala kapag tapos na|Di kumpirmado · Suriin ang login sa CLI at session',
+  sv:'Skicka till ursprunglig chatt|Upptagen · Skicka när det är klart|Leverans obekräftad · Kontrollera CLI-inloggning och session',
+  da:'Send til oprindelig chat|Optaget · Send efter afslutning|Levering ikke bekræftet · Tjek CLI-login og session',
+  nb:'Send til opprinnelig chat|Opptatt · Send når arbeidet er ferdig|Levering ubekreftet · Sjekk CLI-pålogging og økt',
+  fi:'Lähetä alkuperäiseen keskusteluun|Varattu · Lähetä valmistumisen jälkeen|Toimitusta ei vahvistettu · Tarkista CLI-kirjautuminen ja istunto',
+  cs:'Odeslat do původního chatu|Probíhá · Odešlete po dokončení|Doručení nepotvrzeno · Zkontrolujte přihlášení do CLI a relaci',
+  el:'Αποστολή στην αρχική συνομιλία|Σε εξέλιξη · Στείλτε μετά την ολοκλήρωση|Μη επιβεβαιωμένη παράδοση · Ελέγξτε τη σύνδεση CLI και τη συνεδρία',
+  ro:'Trimite în conversația inițială|În curs · Trimite după finalizare|Livrare neconfirmată · Verifică autentificarea CLI și sesiunea',
+  hu:'Küldés az eredeti csevegésbe|Folyamatban · Küldés befejezés után|Kézbesítés nincs megerősítve · Ellenőrizd a CLI-belépést és a munkamenetet'
  };
  window.TodaAgentRouteCopy=({name,mode,failed})=>{
-  const [resume,defer,error]=(text[window.TodaI18n.locale]||text.en).split('|');
+  const [resume,busy,error]=(text[window.TodaI18n.locale]||text.en).split('|');
   const copy=window.TodaCodexCopy();
-  if(mode==='pending')return copy[2].replace('Codex',name);
-  return name+' · '+(failed?error:mode==='offline'?copy[4]:mode==='defer'?defer:resume);
+  return name+' · '+(failed?error:mode==='offline'?copy[4]:mode==='busy'?busy:resume);
+ };
+})();
+
+// Separate, explicit per-source consent for dialogue-based retrieval.
+(() => {
+ const copy={
+  en:'Send new chat excerpts and relevant task memories to the AI service for progress and search. Charges may apply.',
+  'zh-Hans':'允许将新对话片段和相关任务记忆发送至 AI 服务，用于检索与进度总结，可能产生费用。',
+  'zh-Hant':'允許將新對話片段和相關任務記憶傳送至 AI 服務，用於檢索與進度摘要，可能產生費用。',
+  ja:'検索と進捗の要約のため、新しい会話の抜粋と関連するタスクの記録を AI サービスに送信します。料金が発生する場合があります。',
+  ko:'검색 및 진행 상황 요약을 위해 새 대화 일부와 관련 작업 기록을 AI 서비스로 전송합니다. 요금이 부과될 수 있습니다.',
+  fr:'Envoyer au service IA des extraits des nouveaux échanges et les notes de tâche pertinentes pour la recherche et le suivi. Des frais peuvent s’appliquer.',
+  de:'Neue Chatauszüge und relevante Aufgabennotizen zur Suche und Fortschrittsübersicht an den KI-Dienst senden. Kosten können anfallen.',
+  es:'Enviar al servicio de IA fragmentos de chats nuevos y notas de la tarea para buscar y resumir el progreso. Puede tener coste.',
+  'pt-BR':'Enviar trechos das novas conversas e registros relevantes da tarefa ao serviço de IA para pesquisa e resumo do progresso. Pode haver cobranças.',
+  it:'Invia estratti delle nuove chat e note pertinenti al servizio IA per la ricerca e il riepilogo dei progressi. Potrebbero esserci costi.',
+  nl:'Stuur nieuwe chatfragmenten en relevante taaknotities naar de AI-dienst voor zoeken en voortgangsoverzichten. Er kunnen kosten gelden.',
+  ru:'Отправлять фрагменты новых сообщений и записи о задаче в ИИ-сервис для поиска и сводок о ходе работы. Возможна плата.',
+  uk:'Надсилати уривки нових розмов і записи про завдання до сервісу ШІ для пошуку й огляду перебігу роботи. Може стягуватися плата.',
+  pl:'Wysyłaj fragmenty nowych rozmów i powiązane notatki do usługi AI w celu wyszukiwania i podsumowania postępów. Możliwe opłaty.',
+  tr:'Arama ve ilerleme özeti için yeni sohbetlerden alıntıları ve ilgili görev kayıtlarını yapay zekâ hizmetine gönder. Ücret alınabilir.',
+  ar:'إرسال مقتطفات من المحادثات الجديدة وسجلات المهمة ذات الصلة إلى خدمة الذكاء الاصطناعي للبحث وتلخيص التقدم. قد تطبق رسوم.',
+  he:'שליחת קטעים משיחות חדשות ורשומות משימה רלוונטיות לשירות הבינה המלאכותית לצורך חיפוש וסיכום התקדמות. ייתכן חיוב.',
+  fa:'گزیده‌های گفت‌وگوهای جدید و یادداشت‌های مرتبط با کار برای جست‌وجو و خلاصهٔ پیشرفت به سرویس هوش مصنوعی ارسال شود. ممکن است هزینه داشته باشد.',
+  hi:'खोज और प्रगति के सारांश के लिए नई बातचीत के अंश और संबंधित कार्य रिकॉर्ड AI सेवा को भेजें। शुल्क लग सकता है।',
+  bn:'অনুসন্ধান ও অগ্রগতির সারাংশের জন্য নতুন কথোপকথনের অংশ এবং প্রাসঙ্গিক কাজের তথ্য AI পরিষেবায় পাঠান। খরচ হতে পারে।',
+  id:'Kirim cuplikan percakapan baru dan catatan tugas terkait ke layanan AI untuk pencarian dan ringkasan progres. Biaya mungkin berlaku.',
+  vi:'Gửi trích đoạn trò chuyện mới và ghi chú nhiệm vụ liên quan đến dịch vụ AI để tìm kiếm và tóm tắt tiến độ. Có thể mất phí.',
+  th:'ส่งข้อความบางส่วนจากแชตใหม่และบันทึกงานที่เกี่ยวข้องไปยังบริการ AI เพื่อค้นหาและสรุปความคืบหน้า อาจมีค่าใช้จ่าย',
+  ms:'Hantar petikan sembang baharu dan rekod tugas berkaitan kepada perkhidmatan AI untuk carian dan ringkasan kemajuan. Caj mungkin dikenakan.',
+  fil:'Ipadala ang mga sipi ng bagong chat at kaugnay na tala sa serbisyo ng AI para sa paghahanap at buod ng progreso. Maaaring may bayad.',
+  sv:'Skicka utdrag ur nya chattar och relevanta uppgiftsanteckningar till AI-tjänsten för sökning och lägesrapporter. Avgifter kan tillkomma.',
+  da:'Send uddrag af nye chats og relevante opgavenoter til AI-tjenesten til søgning og statusoversigter. Det kan koste penge.',
+  nb:'Send utdrag fra nye samtaler og relevante oppgavenotater til KI-tjenesten for søk og fremdriftsoversikt. Kostnader kan påløpe.',
+  fi:'Lähetä otteita uusista keskusteluista ja tehtävän muistiinpanoja tekoälypalveluun hakua ja edistymisen yhteenvetoa varten. Käyttö voi maksaa.',
+  cs:'Odesílat úryvky nových konverzací a související záznamy úkolu službě AI pro vyhledávání a shrnutí postupu. Mohou být účtovány poplatky.',
+  el:'Αποστολή αποσπασμάτων νέων συνομιλιών και σχετικών σημειώσεων στην υπηρεσία AI για αναζήτηση και σύνοψη προόδου. Ενδέχεται να υπάρξουν χρεώσεις.',
+  ro:'Trimite fragmente din conversațiile noi și notele relevante către serviciul IA pentru căutare și rezumarea progresului. Se pot aplica taxe.',
+  hu:'Új beszélgetésrészletek és kapcsolódó feladatjegyzetek küldése az MI-szolgáltatásnak kereséshez és az előrehaladás összegzéséhez. Díjak merülhetnek fel.'
+ };
+ const cloud={
+  en:'Save chat excerpts and progress in Supabase.',
+  'zh-Hans':'将对话片段和任务进度存入 Supabase 云端。',
+  'zh-Hant':'將對話片段和任務進度儲存至 Supabase 雲端。',
+  ja:'会話の抜粋と進捗を Supabase に保存します。',
+  ko:'대화 일부와 진행 상황을 Supabase에 저장합니다.',
+  fr:'Enregistrer des extraits de conversation et la progression dans Supabase.',
+  de:'Chatauszüge und Fortschritt in Supabase speichern.',
+  es:'Guardar fragmentos del chat y el progreso en Supabase.',
+  'pt-BR':'Salvar trechos da conversa e o progresso no Supabase.',
+  it:'Salva estratti della chat e avanzamento su Supabase.',
+  nl:'Chatfragmenten en voortgang opslaan in Supabase.',
+  ru:'Сохранять фрагменты чата и ход работы в Supabase.',
+  uk:'Зберігати уривки чату й перебіг роботи в Supabase.',
+  pl:'Zapisuj fragmenty rozmów i postępy w Supabase.',
+  tr:'Sohbet alıntılarını ve ilerlemeyi Supabase’e kaydet.',
+  ar:'حفظ مقتطفات المحادثة وتقدّم المهمة في Supabase.',
+  he:'שמירת קטעי שיחה והתקדמות המשימה ב־Supabase.',
+  fa:'گزیده‌های گفتگو و پیشرفت کار در Supabase ذخیره شوند.',
+  hi:'बातचीत के अंश और प्रगति Supabase में सहेजें।',
+  bn:'চ্যাটের অংশ ও অগ্রগতি Supabase-এ সংরক্ষণ করুন।',
+  id:'Simpan cuplikan chat dan kemajuan di Supabase.',
+  vi:'Lưu trích đoạn trò chuyện và tiến độ vào Supabase.',
+  th:'บันทึกบางส่วนของแชตและความคืบหน้าใน Supabase',
+  ms:'Simpan petikan sembang dan kemajuan dalam Supabase.',
+  fil:'I-save ang mga sipi ng chat at progreso sa Supabase.',
+  sv:'Spara chattutdrag och framsteg i Supabase.',
+  da:'Gem chatuddrag og fremskridt i Supabase.',
+  nb:'Lagre chatutdrag og fremdrift i Supabase.',
+  fi:'Tallenna keskusteluotteet ja edistyminen Supabaseen.',
+  cs:'Ukládat úryvky chatu a průběh práce do Supabase.',
+  el:'Αποθήκευση αποσπασμάτων συνομιλίας και προόδου στο Supabase.',
+  ro:'Salvează fragmente din conversație și progresul în Supabase.',
+  hu:'A beszélgetésrészletek és az előrehaladás mentése a Supabase-be.'
+ };
+ window.TodaDialogueNotice=()=>{
+  const lang=window.TodaI18n.locale;
+  return (cloud[lang]||cloud.en)+' '+(copy[lang]||copy.en);
  };
 })();

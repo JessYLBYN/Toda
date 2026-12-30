@@ -111,14 +111,16 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
    assert(await toggle.isHidden());
    assert(await page.locator('.task-empty').isVisible());
    await page.keyboard.press('Escape');
-   items[1].captainId=items[0].captainId; // Same agent and artwork, still two independent tasks.
+   items[1].captainId=items[0].captainId; // Two active tasks, one face on the edge.
    for(const n of [5,6,17,105,512,4,5]){
-    await send(Array.from({length:n},(_,i)=>({...items[i%items.length],id:'task-'+i})).reverse());
-    assert.equal(await buttons.count(),Math.min(5,n));
-    assert.equal(await more.count(),Number(n>5));
+    const batch=Array.from({length:n},(_,i)=>({...items[i%items.length],id:'task-'+i})).reverse();
+    await send(batch);
+    const people=new Set(batch.map(t=>t.captainId)).size;
+    assert.equal(await buttons.count(),Math.min(5,people));
+    assert.equal(await more.count(),Number(people>5));
     assert.equal(await page.locator('.running-task').count(),n);
-    if(n>5){
-     assert.equal(await more.textContent(),'+'+(n-5));
+    if(people>5){
+     assert.equal(await more.textContent(),'+'+(people-5));
      assert(await more.locator('.captain-overflow').evaluate(circle=>
       circle.scrollWidth<=circle.clientWidth+1 && circle.offsetWidth===circle.offsetHeight));
     }
@@ -126,9 +128,10 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
    await send(items.slice(0,5).reverse());
    await buttons.first().focus();assert.equal(await peek.locator('strong').innerText(),'桌宠');
    items[0].modifiedFiles=['src/a.js','src/a.js','src/b.js'];await send(items);
-   assert.equal(await buttons.first().locator('span').innerText(),'2');
+   assert.equal(await buttons.first().locator('span').innerText(),'3');
    items[0].modifiedFiles=['src/a.js'];items[1].modifiedFileCount=12;await send(items);
-   assert(!(await buttons.first().locator('span').isVisible()));assert.equal(await buttons.nth(1).locator('span').innerText(),'12');
+   assert.equal(await buttons.first().locator('span').innerText(),'13');
+   assert.equal(await more.textContent(),'+5');
    items[0].active=false;await send(items);
    assert.equal(await more.textContent(),'+5');
    assert.equal(await buttons.count(),5);
@@ -137,6 +140,6 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
    delete items[1].modifiedFileCount;await send(items);assert(!(await buttons.first().locator('span').isVisible()));
    await send([]);assert.equal(await buttons.count(),0);assert(!(await peek.isVisible()));assert.deepEqual(meter,await page.locator('#meter').boundingBox());
   }
-  assert.deepEqual(errors,[]);console.log('Verified both themes: 5 visible, overflow through +507, independent file counts, full list, hover, removal and stable meter.');
+  assert.deepEqual(errors,[]);console.log('Verified both themes, 512 tasks grouped by captain, summed files, full list, hover, removal and stable meter.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

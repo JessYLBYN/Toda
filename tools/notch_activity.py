@@ -44,11 +44,21 @@ def question(text):
 
 class Activity:
     """A link owns a single ordered stream. Never infer a finished task from prose."""
-    def __init__(self, store, tag, scope=None):
+    def __init__(self, store, tag, scope=None, *, source=None, session=None):
         self.store = store
         self.tag = tag
         self.scope = scope or uuid4().hex
         self.last = None
+        self.source, self.session = source, session
+
+    def observe(self, role, text, kind="message", uid=None, observed_at=None):
+        feed = getattr(self.store, "progress_feed", None)
+        if self.source and feed is not None:
+            feed.observe(self.source,self.session,self.scope,role,text,kind,uid,observed_at)
+
+    def question(self, questions, observed_at=None):
+        self.observe("assistant", " ".join(q["question"]+" "+" · ".join(
+            option["label"] for option in q["options"]) for q in questions), "question", observed_at=observed_at)
 
     def marker(self, code):
         self.last = code
@@ -62,10 +72,11 @@ class Activity:
         if isinstance(kind, str):
             self.note(TOOLS.get(kind))
 
-    def reply(self, text, *, client_id=None, final=True):
+    def reply(self, text, *, client_id=None, final=True, observed_at=None):
         if not isinstance(text, str) or not text.strip():
             return
         ask = question(text) if final else None
+        self.observe("assistant", text, "question" if ask else "message", client_id, observed_at)
         marker = self.marker("wait" if ask else action(text))
         topic = match(text, "en", RAIL_TOPICS) or match(text, "en", TOPICS)
         if topic:

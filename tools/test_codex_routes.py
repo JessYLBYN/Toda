@@ -3,6 +3,8 @@ from pathlib import Path
 from queue import Queue
 from tempfile import TemporaryDirectory
 import json
+import os
+import socket
 import time
 import unittest
 from unittest.mock import patch
@@ -10,6 +12,7 @@ from uuid import uuid4
 
 from notch_chat_store import ChatError, ChatStore
 from notch_codex_routes import CodexRoutes
+from notch_codex_transport import control_socket
 from notch_connections import Connections
 
 
@@ -116,6 +119,46 @@ class RouteTest(unittest.TestCase):
             self.routes.send(dict(self.client, binding=binding, route='queue'))
         self.assertFalse(self.server.writes)
 
+    @unittest.skipUnless(hasattr(os, "getuid") and hasattr(socket, "AF_UNIX"), "Unix socket")
+    def test_private_control_socket_shortcut(self):
+        folder = self.root/"app-server-control"
+        folder.mkdir(mode=0o700)
+        path = folder/"app-server-control.sock"
+        with TemporaryDirectory(dir="/tmp") as tmp, socket.socket(socket.AF_UNIX) as server:
+            target = Path(tmp)/"owner.sock"
+            server.bind(str(target))
+            target.chmod(0o600)
+            path.symlink_to(target)
+            env = {"CODEX_HOME":str(self.root)}
+            self.assertEqual(control_socket(self.root,env),target.resolve())
+            target.chmod(0o666)
+            self.assertIsNone(control_socket(self.root,env))
+            target.chmod(0o600)
+            folder.chmod(0o755)
+            self.assertIsNone(control_socket(self.root,env))
+
+    def test_queue_uses_owner_before_probe_without_resuming(self):
+        route = self.sync()[0][self.tag]
+        self.socket.return_value = self.root/'socket'
+        owner = Server(self.session)
+        with patch("notch_codex_routes.LocalSocket",return_value=owner):
+            msg = dict(self.client,binding=route["binding"],route="queue")
+            self.assertEqual(self.routes.send(msg)[1],"queued")
+        self.assertFalse(self.server.writes)
+        methods = [m["method"] for m in owner.writes if m.get("method","").startswith("thread/")]
+        self.assertEqual(methods, ["thread/loaded/list","thread/queue/add"])
+        self.assertEqual(owner.writes[-1]["params"]["threadId"],self.session)
+
+    def test_other_daemon_does_not_receive_the_prompt(self):
+        route = self.sync()[0][self.tag]
+        self.socket.return_value = self.root/'socket'
+        other = Server(str(uuid4()))
+        with patch("notch_codex_routes.LocalSocket",return_value=other):
+            msg = dict(self.client,binding=route["binding"],route="queue")
+            self.assertEqual(self.routes.send(msg)[1],"queued")
+        self.assertFalse(any("input" in m.get("params",{}) for m in other.writes))
+        self.assertEqual(self.server.writes[-1]["method"],"thread/queue/add")
+
     def test_queue_target_dedup_and_new_replies(self):
         route = self.sync()[0][self.tag]
         msg = dict(self.client, binding=route['binding'], route='queue')
@@ -135,6 +178,34 @@ class RouteTest(unittest.TestCase):
         self.sync(completed)
         self.sync(completed)
         self.assertEqual([m['text'] for m in self.store.read(0)['messages']], ['hello','answer'])
+
+    def test_idle_followup_rechecks_busy_status_on_the_original_server(self):
+        active = self.sync()[0][self.tag]
+        completed = dict(self.tasks[0],active=False,status="Completed",title="Project")
+        self.tasks = []
+        self.socket.return_value = self.root/"socket"
+        route = self.sync([completed])[0][self.tag]
+        self.assertEqual(route["binding"],active["binding"])
+        self.assertEqual(route["mode"],"resume")
+        self.assertFalse(self.server.writes)
+        # The user started another turn in Codex just before Toda connected.
+        with patch("notch_codex_routes.LocalSocket",return_value=self.server):
+            receipt = self.routes.send(dict(self.client,binding=route["binding"],route="resume"))
+        self.assertEqual(receipt[1],"queued")
+        methods = [m.get("method") for m in self.server.writes]
+        self.assertNotIn("turn/start",methods)
+        self.assertEqual(methods.count("thread/queue/add"),1)
+        self.assertEqual(self.server.writes[-1]["params"]["threadId"],self.session)
+
+    def test_idle_resume_rejects_wrong_thread_without_sending_text(self):
+        completed = dict(self.tasks[0],active=False,status="Completed",title="Project")
+        self.tasks = []
+        route = self.sync([completed])[0][self.tag]
+        self.server.session = str(uuid4())
+        with self.assertRaises(ChatError):
+            self.routes.send(dict(self.client,binding=route["binding"],route="resume"))
+        self.assertNotIn(self.client["text"],json.dumps(self.server.writes))
+        self.assertFalse(self.store.read(0)["messages"])
 
     def test_original_queue_text_question_and_multiselect(self):
         self.sync()
@@ -179,21 +250,84 @@ class RouteTest(unittest.TestCase):
             stream.write(json.dumps(dict(type="response_item", payload=dict(type="function_call",
                 name="request_user_input", arguments=json.dumps(args))))+"\n")
         self.assertFalse(self.sync()[1])
-        choice = self.store.read(0)["messages"][0]["choice"]
+        row = self.store.read(0)["messages"][0]
+        self.assertTrue(row["requiresConfirmation"])
+        choice = row["choice"]
         self.assertTrue(choice["external"])
         with self.assertRaises(ChatError):
             self.routes.answer(dict(key=choice["key"], threadId=self.tag, selected=[0]))
         self.assertFalse(self.server.writes)
 
-    def test_live_steer_choice_and_revoke(self):
+    def desktop_call(self, name, call, questions):
+        with self.log.open("a") as stream:
+            stream.write(json.dumps(dict(type="response_item", payload=dict(type="function_call",
+                name=name, call_id=call, arguments=json.dumps(dict(questions=questions)))))+"\n")
+
+    def desktop_answer(self, call, index=0):
+        key = json.dumps(["request_user_input_async", call, index])
+        body = json.dumps([dict(questionItemId=key, answer="DO_NOT_MIRROR")])
+        text = "<send_user_message_question_reply>\n"+body+"\n</send_user_message_question_reply>"
+        with self.log.open("a") as stream:
+            stream.write(json.dumps(dict(type="response_item", payload=dict(type="message",
+                role="user",content=[dict(type="input_text", text=text)])))+"\n")
+
+    def test_async_free_text_alert_and_external_answer(self):
+        name = "request_user_input_async"
+        self.desktop_call(name, "prior", [dict(title="Before takeover")])
+        self.sync()
+        self.desktop_call(name, "request-a", [dict(title="请补充测试范围")])
+        with self.log.open("a") as stream:
+            stream.write(json.dumps(dict(type="response_item",payload=dict(
+                type="function_call_output",call_id="request-a",output="immediate receipt")))+"\n")
+        self.assertFalse(self.sync()[1])
+        self.sync()
+        message, = self.store.read(0)["messages"]
+        self.assertTrue(message["requiresConfirmation"])
+        self.assertEqual(message["threadId"],self.tag)
+        self.assertEqual(message["text"],"请补充测试范围")
+        self.assertTrue(message["choice"]["external"])
+        self.assertEqual(message["choice"]["questions"][0]["options"],[])
+        self.assertEqual(self.store.claim_notification(message["id"]),message["text"])
+        self.assertIsNone(self.store.claim_notification(message["id"]))
+        self.desktop_answer("request-b")
+        self.sync()
+        self.assertTrue(self.store.read(0)["messages"][0]["requiresConfirmation"])
+        self.desktop_answer("request-a")
+        self.sync()
+        self.assertFalse(self.store.read(0)["messages"][0]["requiresConfirmation"])
+        answers = self.store.read(message["id"],include_choices=True)["choices"]
+        self.assertEqual(answers[message["choice"]["key"]],[])
+        self.assertNotIn("DO_NOT_MIRROR",json.dumps(self.store.read(0)))
+        self.assertFalse(self.server.writes)
+
+    def test_async_multi_question_is_one_alert_until_every_answer(self):
+        name = "request_user_input_async"
+        self.sync()
+        self.desktop_call(name,"secret",[dict(title="Not for display",isSecret=True)])
+        self.desktop_call(name,"invalid",[dict(title="Bad options",options="invalid")])
+        self.desktop_call(name,"multi",[dict(title="Which platform?",options=["Mac","Windows"]),
+                                       dict(title="Send to demo@example.org?")])
+        self.desktop_answer("multi",1)
+        self.sync()
+        message, = self.store.read(0)["messages"]
+        self.assertTrue(message["requiresConfirmation"])
+        options = message["choice"]["questions"][0]["options"]
+        self.assertEqual([o["label"] for o in options], ["Mac","Windows"])
+        self.assertNotIn("demo@example.org",json.dumps(message))
+        self.desktop_answer("multi",0)
+        self.sync()
+        self.assertFalse(self.store.read(0)["messages"][0]["requiresConfirmation"])
+        self.assertIsNone(self.store.claim_notification(message["id"]))
+
+    def test_live_queue_choice_and_revoke(self):
         self.socket.return_value = self.root/'socket'
         self.wait(lambda: self.sync()[0][self.tag]['mode']=='live')
         route = self.sync()[0][self.tag]
         msg = dict(self.client,binding=route['binding'],route='live')
-        self.assertEqual(self.routes.send(msg)[1], 'live')
+        self.assertEqual(self.routes.send(msg)[1], 'queued')
         sent = self.server.writes[-1]
-        self.assertEqual(sent['method'], 'turn/steer')
-        self.assertEqual(sent['params']['expectedTurnId'], 'turn')
+        self.assertEqual(sent['method'], 'thread/queue/add')
+        self.assertEqual(sent['params']['clientUserMessageId'], 'draft')
         self.assertEqual(sent['params']['threadId'],self.session)
         self.server.event('item/tool/requestUserInput', turnId='turn',
             questions=[dict(id='color', question='Color?', options=[dict(label='Blue')])])

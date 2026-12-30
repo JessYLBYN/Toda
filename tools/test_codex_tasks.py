@@ -55,6 +55,36 @@ class RotationTest(TestCase):
         self.assertEqual(self.assign(rotation, [], 2*86400), [])
         self.assertEqual(json.loads(self.path.read_bytes()), [])
 
+    def test_overflow_starts_at_first_captain_despite_prior_rotation(self):
+        a, b, c = self.roster[:3]
+        rotation = CaptainRotation(self.path, [a, b, c])
+        self.assertEqual(self.assign(rotation, [1]), [a])
+        self.assertEqual(self.assign(rotation, [2, 3, 4, 5, 6, 7, 8], 1), [b, c, a, a, b, c, a])
+
+    def test_free_captain_after_overflow_takes_next_new_and_returning_jobs(self):
+        rotation = CaptainRotation(self.path, self.roster)
+        ids = list(range(31))
+        self.assertEqual(self.assign(rotation, ids), self.roster + self.roster[:1])
+        # Keep both of the first captain's jobs. Only the second captain is free.
+        ids.remove(1)
+        expected = self.roster[:1] + self.roster[2:] + self.roster[:1]
+        self.assertEqual(self.assign(rotation, ids, 1), expected)
+        self.assertEqual(self.assign(rotation, ids + [31], 2), expected + [self.roster[1]])
+        # A previous owner is still busy when its old session returns.
+        self.assign(rotation, ids[1:] + [32], 3)
+        self.assertEqual(self.assign(rotation, ids[1:] + [0], 4)[-1], self.roster[1])
+
+    def test_finished_turn_cannot_reserve_last_free_captain(self):
+        a, b, c = self.roster[:3]
+        rotation = CaptainRotation(self.path, [a, b, c])
+        self.assertEqual(self.assign(rotation, [1, 2, 3]), [a, b, c])
+        rows = [dict(id=f"codex-{i:024x}", sessionId=f"session-{i}") for i in (1, 2, 4, 5)]
+        # Session 3 started and finished a new turn between discovery polls.
+        rows[-1].update(sessionId="session-3", active=False, endedAt=1)
+        result = rotation.assign(rows, [], self.now+1)
+        self.assertEqual([t["captainId"] for t in result[:3]], [a, b, c])
+        self.assertNotIn(rows[-1]["id"], rotation.running)
+
     def test_reserve_live_turns_and_use_oldest_available_then_balance_overflow(self):
         a, b, c = self.roster[:3]
         rotation = CaptainRotation(self.path, [a, b, c])

@@ -120,6 +120,26 @@ module.exports=async function privateChat({browser,base,api,post,inbox}){
  await $('#notifyPermission').click();await $('#preferenceStatus').waitFor();
  assert.equal(permissionRequests,1);
  await person(1).click();await quiet(2);
+ // Full snapshots from the local service must associate each alert with
+ // its own task, including when both use the very same captain address.
+ const first={...milo,modifiedFileCount:2},next={...task('用量核对','01-curious',300),modifiedFileCount:3,
+  requiresConfirmation:true,confirmationText:'允许重算用量吗？'};
+ const other=task('安装测试','01-curious',400);
+ await snapshot([first,next,other,kai]);
+ const alerts=$('#unreadTasks button');
+ await alerts.nth(1).waitFor();
+ assert.deepEqual(await alerts.locator('b').allTextContents(),[next.title,other.title]);
+ const badge=$('#captainRail button').first().locator('.captain-extra');
+ assert.equal(await badge.textContent(),'5');
+ await alerts.first().click();
+ await $('#messages').getByText(next.confirmationText,{exact:true}).waitFor();
+ await quiet(1);
+ assert.deepEqual(await alerts.locator('b').allTextContents(),[other.title]);
+ await snapshot([first,other,kai]);
+ await page.waitForFunction(()=>document.querySelector('#captainRail .captain-extra').textContent==='2');
+ assert.deepEqual(await alerts.locator('b').allTextContents(),[other.title]);
+ await alerts.first().click();await clean(1);
+ console.log('PASS local snapshot groups file counts and identifies unread tasks sharing one captain');
  assert.deepEqual(errors,[]);
  await page.close();
  console.log('PASS private routing, active-first order, separate drafts and read receipts, quiet states, confirmation-only alerts, no cross-thread replies');

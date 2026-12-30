@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from notch_codex import CodexChat
+from notch_codex import CodexChat, public_plan
 from notch_connections import Connections
 from notch_providers import PROVIDERS, ChatError
 from notch_stages import LOCALES, StageSummaries, parse, plan
@@ -129,7 +129,10 @@ class StagesTest(unittest.TestCase):
             self.task["progress"]["step"] = 2
             moved, new_revision = self.project()
             self.assertNotEqual(new_revision,revision)
-            self.assertEqual(moved,dict(result,step=2))
+            self.assertEqual(len(result["stages"]),1)
+            self.assertEqual(moved["step"],2)
+            self.assertEqual(len(moved["stages"]),2)
+            self.assertEqual(moved["stages"][:1],result["stages"])
             self.invoke.assert_called_once()
             record=json.loads((self.cfg.path.parent/(key+".jsonl")).read_text())
             self.assertEqual(record["input"]+record["output"],15)
@@ -146,7 +149,7 @@ class StagesTest(unittest.TestCase):
         self.project(None)
         self.project("Captain-2")
         self.rail.project(dict(tasks=[self.task,dict(self.task,id="other")]),"Captain-1","en")
-        for text in ("检查 /private/file", "检查 https://example.org", "调整 `config`", "user@example.org"):
+        for text in ("/private/file", "https://example.org", "`config`", "user@example.org"):
             self.task["progress"]["steps"][0] = text
             self.project()
         self.task["progress"]["steps"][0] = "普通任务"
@@ -156,6 +159,33 @@ class StagesTest(unittest.TestCase):
         self.invoke.assert_not_called()
         with self.assertRaises(ValueError):
             self.grant("unsupported")
+
+    def test_do_not_clip_plan_inside_personal_information(self):
+        text = "确认 " * 330 + "example.person@example.invalid"
+        self.assertIsNone(public_plan([dict(status="in_progress",step=text)]))
+
+    def test_plan_sends_only_sanitized_steps_and_keeps_indices(self):
+        self.grant()
+        for text,marker in (("检查 /private/file","[PATH]"),("检查 https://example.org","[LINK]"),
+                            ("调整 `config`","[CODE]"),("修复 test.js","[FILE]"),
+                            ("已联系 user@example.org，等待确认。","[EMAIL]")):
+            with self.subTest(text=text):
+                self.invoke.reset_mock()
+                self.task["progress"]["steps"][0]=text
+                visible,_=self.project()
+                self.settle()
+                self.invoke.assert_called_once()
+                steps=json.loads(self.invoke.call_args.args[2]["messages"][1]["content"])
+                self.assertNotIn(text,str(steps))
+                self.assertIn(marker,steps[0]["text"])
+                self.assertIn(marker,visible["stages"][0]["label"])
+                self.assertEqual(steps[1],dict(id=1,text="验证居中"))
+                self.assertEqual(self.task["progress"]["steps"][0],text)
+
+    def test_unsafe_generated_stage_is_rejected(self):
+        for detail in ("已更新 internal.cpp", "已发送到 example@example.invalid", "检查 `calc()`"):
+            with self.assertRaises(ValueError):
+                parse(json.dumps([dict(id=0,label="检查",detail=detail)]),1)
 
     def test_kaon_locale_is_part_of_request_and_cache_key(self):
         self.cfg.env.pop("TODA_KAON_MODEL", None)
@@ -209,6 +239,37 @@ class StagesTest(unittest.TestCase):
             self.invoke.assert_called_once()
         self.assertIsNone(plan(dict(progress=dict(step=True,steps=["step"]))))
 
+    def test_plan_copy_must_not_borrow_measurements_from_another_step(self):
+        rows = [dict(id=0,label="查布局",detail="检查 16 像素的边距。"),
+                dict(id=1,label="验间距",detail="验证边距是否符合设计。")]
+        with self.assertRaises(ValueError):
+            parse(json.dumps(rows),2,["检查布局","验证 16 像素的间距"])
+        rows[0]["detail"]="检查布局是否对齐。"
+        self.assertEqual(len(parse(json.dumps(rows),2,["检查布局","验证 16 像素的间距"])),2)
+
+    def test_title_should_keep_the_surface_and_method_when_available(self):
+        from notch_workflow import INSTRUCTION as dialogue
+        from notch_stages import INSTRUCTION as plan_prompt
+        for prompt in (dialogue,plan_prompt):
+            self.assertIn("5W1H",prompt)
+            self.assertIn("at least three",prompt)
+        source=["逐列检查首页输出数字的排列。"]
+        row=dict(id=0,label="检查排版",detail="正在逐列确认首页的输出数字是否排齐。")
+        with self.assertRaisesRegex(ValueError,"missing stage context"):
+            parse(json.dumps([row]),1,source)
+        # A sparse plan should not force the model to invent a screen name.
+        self.assertEqual(parse(json.dumps([row]),1,["检查排版"])[0]["label"],row["label"])
+        row["label"]="逐列核对 首页数字排版"
+        self.assertEqual(parse(json.dumps([row]),1,source)[0]["label"],row["label"])
+
+    def test_hover_explanation_must_add_to_the_title(self):
+        for label,detail in (("核对坐标","核对坐标"),("核对坐标"," 核对 坐标。"),
+                             ("Check totals","CHECK TOTALS.")):
+            with self.subTest(label=label,detail=detail), self.assertRaises(ValueError):
+                parse(json.dumps([dict(id=0,label=label,detail=detail)]),1)
+        pair=dict(label="核对坐标",detail="对照两块屏幕的坐标和像素，检查不同缩放比例下的偏移。")
+        self.assertEqual(parse(json.dumps([dict(id=0,**pair)]),1),[pair])
+
     def test_kaon_recovers_once_and_caches_validated_backup(self):
         self.cfg.env.pop("TODA_KAON_MODEL", None)
         primary = PROVIDERS["kaon"].model
@@ -218,6 +279,8 @@ class StagesTest(unittest.TestCase):
         cut["choices"][0]["finish_reason"] = "length"
         for failure in (ChatError(502, "model_limit"), ChatError(502, "model_unavailable"),
                         ChatError(502, "model_rejected"), TimeoutError(), [], {},
+                        response("kaon", 1, json.dumps([dict(r,detail=r["label"]+"。")
+                                                        for r in json.loads(self.text)])),
                         response("kaon", 1, "bad json"), response("kaon", 1, "[]"), cut):
             with self.subTest(reason=type(failure).__name__):
                 self.grant("kaon")

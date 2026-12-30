@@ -174,7 +174,7 @@ class ChatStore:
         with closing(self.connect()) as db:
             return self._prior_or_quote(db, message, digest)
 
-    def append(self, data, *, choice=None, activity=None):
+    def append(self, data, *, choice=None, activity=None, task_id=None, delivery=None):
         message, blobs, digest = parse_message(data)
         # Only the attached agent can create an actionable request. Never accept
         # a request ID or options supplied by a generic inbox POST.
@@ -182,6 +182,11 @@ class ChatStore:
             message["choice"] = choice
         if activity is not None:
             message["activity"] = activity
+        if task_id is not None:
+            message["taskId"] = task_id
+        # Delivery is set only by the transport, never by the incoming payload.
+        if delivery:
+            message["delivery"] = delivery
         client_id = message.get("clientId")
         with closing(self.connect()) as db, db:
             # Resolve retries and quotes in the same transaction as the attachment bytes.
@@ -196,6 +201,23 @@ class ChatStore:
                            ((entry_id, i, blob) for i, blob in enumerate(blobs)))
             db.execute("DELETE FROM messages WHERE id <= ?", (entry_id - HISTORY,))
             return entry_id
+
+    def delivery(self, entry_id):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT payload FROM messages WHERE id=?", (entry_id,)).fetchone()
+        return json.loads(row[0]).get("delivery") if row else None
+
+    def set_delivery(self, entry_id, state):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT payload FROM messages WHERE id=?", (entry_id,)).fetchone()
+            if not row:
+                return
+            message = json.loads(row[0])
+            if message.get("delivery") != "queued":
+                return
+            message["delivery"] = state
+            db.execute("UPDATE messages SET payload=? WHERE id=?", (json.dumps(message), entry_id))
 
     def resolve_choice(self, entry_id, selected):
         with closing(self.connect()) as db, db:
@@ -241,6 +263,8 @@ class ChatStore:
                 if not tag or (thread and thread != tag):
                     continue
                 allowed.add(entry_id)
+                message.pop("deliveryRun", None)
+                message.pop("delivery", None)
                 if "choice" in message:
                     choices[message["choice"]["key"]] = message["choice"].get("selected")
                 if entry_id <= after:

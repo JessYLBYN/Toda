@@ -74,7 +74,9 @@ class Preview(ChatBridge, SimpleHTTPRequestHandler):
                     return self.send_error(400)
                 data = json.loads(self.rfile.read(size))
                 with config.lock:
+                    old = config.allowed()
                     revision = config.save(data)
+                    self.server.stages.dialogue.revoke(old,config.allowed())
                     with self.server.collector.lock:
                         self.server.collector.cache.clear()
                     self.server.reports = Reports()
@@ -82,7 +84,7 @@ class Preview(ChatBridge, SimpleHTTPRequestHandler):
                     if not data.get('codexChat'):
                         self.server.codex_routes.close()
                     self.server.agent_routes.prune(enabled(data))
-                    self.server.codex_tasks.agents.revoke(enabled(data))
+                    self.server.codex_tasks.revoke(data)
                 return self.chat_json(200, dict(revision=revision))
             except Conflict:
                 return self.chat_json(409, dict(error="settings_changed"))

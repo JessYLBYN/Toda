@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from notch_connections import Connections
@@ -189,19 +190,36 @@ class AutoRouteTests(unittest.TestCase):
     def payload(self,tag,route,text):
         return dict(author="You",clientId=uuid4().hex,threadId=tag,binding=route["binding"],route=route["mode"],text=text)
 
+    def test_busy_agent_does_not_accept_or_replay_a_local_copy(self):
+        sid=self.lab.begin("claude")
+        tag,route=next(iter(self.poll()["agentRoutes"].items()))
+        self.assertEqual(route["mode"], "busy")
+        body=self.payload(tag,route,"never submit")
+        for mode in ("busy","resume"):
+            result=self.request(data=dict(body,route=mode),expected=409)
+            self.assertEqual(result["error"],"agent_busy")
+        self.lab.end("claude",sid)
+        idle=self.wait(lambda b: b["agentRoutes"][tag]["mode"]=="resume")
+        self.assertFalse(self.lab.received(sid))
+        self.assertFalse([m for m in idle["messages"] if m["author"]=="You"])
+
     def test_all_four_simultaneous(self):
         ids={s:self.lab.begin(s) for s in self.sources}
-        d=self.wait(lambda b:len(b['agentRoutes'])==4 and all(r['mode']=='defer' for r in b['agentRoutes'].values()))
+        d=self.wait(lambda b:len(b['agentRoutes'])==4 and all(r['mode']=='busy' for r in b['agentRoutes'].values()))
         self.assertEqual(len(d['tasks']),4)
         tags={t['agentId']:'Captain-'+str(int(t['captainId'][:2])) for t in d['tasks']}
         for source,tag in tags.items():
-            route=d['agentRoutes'][tag]
-            payload=self.payload(tag,route,source)
-            for _ in range(2):
-                self.request(data=payload,expected=201)
+            payload=self.payload(tag,d['agentRoutes'][tag],source)
+            self.request(data=payload,expected=409)
             self.assertFalse(self.lab.received(ids[source]))
         for source,sid in ids.items():
             self.lab.end(source,sid)
+        idle=self.wait(lambda b:len(b['agentRoutes'])==4 and all(r['mode']=='resume' for r in b['agentRoutes'].values()))
+        for source,tag in tags.items():
+            payload=self.payload(tag,idle['agentRoutes'][tag],source)
+            for _ in range(2):
+                receipt=self.request(data=payload,expected=201)
+                self.assertEqual(receipt["delivery"],"submitted")
         self.wait(lambda b:all(self.lab.received(sid) for sid in ids.values()))
         for source,sid in ids.items():
             self.assertEqual(self.lab.received(sid),[source])
@@ -229,7 +247,7 @@ class AutoRouteTests(unittest.TestCase):
         sid=self.lab.begin('claude')
         tag,route=next(iter(self.poll()['agentRoutes'].items()))
         body=self.payload(tag,route,'do not send')
-        self.request(data=body,expected=201)
+        self.request(data=body,expected=409)
         self.request('/connections',self.lab.settings(['cursor']))
         self.lab.end('claude',sid)
         self.assertFalse(self.poll()['agentRoutes'])
@@ -253,10 +271,10 @@ class AutoRouteTests(unittest.TestCase):
     def test_login_failure_no_fallback(self):
         sid=self.lab.begin('cursor')
         (self.lab.home/'reject').touch()
-        b=self.wait(lambda b:any(v['mode']=='defer' for v in b['agentRoutes'].values()))
+        b=self.wait(lambda b:any(v['mode']=='busy' for v in b['agentRoutes'].values()))
         tag,route=next(iter(b['agentRoutes'].items()))
-        self.request(data=self.payload(tag,route,'stop'),expected=201)
         self.lab.end('cursor',sid)
+        self.request(data=self.payload(tag,route,'stop'),expected=503)
         self.wait(lambda b:b['agentRoutes'][tag]['failed'])
         self.assertFalse(self.lab.received(sid))
 
@@ -276,6 +294,136 @@ class AutoRouteTests(unittest.TestCase):
         self.request(data=self.payload(tag,route,'stale'),expected=409)
         self.assertFalse(self.lab.received(sid))
 
+    def test_completed_cli_recipients_survive_restart_without_history_replay(self):
+        ids={s:self.lab.begin(s) for s in self.sources}
+        live=self.wait(lambda d:len(d["agentRoutes"])==4)
+        tags={t["agentId"]:"Captain-"+str(int(t["captainId"][:2])) for t in live["tasks"]}
+        for source,sid in ids.items():
+            self.lab.end(source,sid)
+        done=self.wait(lambda d:not d["tasks"] and len(d["agentRoutes"])==4)
+        self.server.shutdown()
+        self.server.server_close()
+        self.start_server()
+        idle=self.wait(lambda d:len(d["agentRoutes"])==4 and
+                       all(route["mode"]=="resume" for route in d["agentRoutes"].values()))
+        self.assertFalse(idle["tasks"])
+        self.assertEqual(len(done["messages"]),len(idle["messages"]))
+        for source,tag in tags.items():
+            route=idle["agentRoutes"][tag]
+            self.assertTrue(route["returnTitle"])
+            self.assertNotEqual(route["binding"],done["agentRoutes"][tag]["binding"])
+            self.assertNotIn(ids[source],json.dumps(idle))
+            self.request(data=self.payload(tag,route,source),expected=201)
+        self.wait(lambda d:all(self.lab.received(sid) for sid in ids.values()))
+        for source,sid in ids.items():
+            self.assertEqual(self.lab.received(sid),[source])
+
+    def test_idle_codex_exact_thread_after_history_expires_and_restart(self):
+        self.cfg.save(dict(self.lab.settings([]),codexTasks=True,codexChat=True))
+        folder=self.lab.home/'.codex/sessions'
+        folder.mkdir(parents=True)
+        sid,other=str(uuid4()),str(uuid4())
+        exe=self.lab.home/'.local/bin/codex'
+        exe.write_text('#!'+sys.executable+'\n'+r"""
+import json,sys
+from pathlib import Path
+for line in sys.stdin:
+    msg=json.loads(line)
+    if "id" not in msg:continue
+    method,p=msg["method"],msg["params"]
+    result={}
+    if method=="thread/resume":
+        assert p["excludeTurns"]
+        result=dict(thread=dict(id=p["threadId"],status=dict(type="idle")))
+    elif method=="turn/start":
+        result=dict(turn=dict(id="resumed"))
+    else:
+        assert method=="initialize"
+    with Path("rpc").open("a") as f:
+        print(json.dumps([method,p.get("threadId"),p.get("input")]),file=f)
+    print(json.dumps(dict(id=msg["id"],result=result)),flush=True)
+""")
+        exe.chmod(0o700)
+        def event(session,kind):
+            write(folder/('rollout-'+session+'.jsonl'),
+                  dict(timestamp=time.time(),type="event_msg",payload=dict(type=kind)))
+        event(sid,"task_started")
+        live=self.poll()
+        tag,route=next(iter(live["agentRoutes"].items()))
+        event(sid,"task_complete")
+        event(other,"task_started")
+        event(other,"task_complete")
+        idle=self.poll()
+        self.assertEqual(list(idle["agentRoutes"]),[tag])
+        self.assertEqual(idle["agentRoutes"][tag]["binding"],route["binding"])
+        self.assertEqual(idle["agentRoutes"][tag]["mode"],"resume")
+        time.sleep(.01)
+        event(sid,"task_started")
+        event(sid,"task_complete")
+        quick=self.poll()["agentRoutes"][tag]
+        self.assertNotEqual(quick["scope"],route["scope"])
+        self.assertEqual(quick["binding"],route["binding"])
+        saved=self.server.codex_tasks.returns_path.read_text()
+        self.assertNotIn(sid,saved)
+        self.assertNotIn(str(folder),saved)
+        self.server.shutdown()
+        self.server.server_close()
+        self.start_server()
+        with patch("notch_codex_tasks.time.time",return_value=time.time()+90000):
+            idle=self.poll()
+            self.assertFalse(idle["tasks"] or idle["recentTasks"])
+            recovered=idle["agentRoutes"][tag]
+            self.assertNotIn(sid,json.dumps(idle))
+            self.request(data=self.payload(tag,route,"stale"),expected=409)
+            self.assertFalse((self.lab.home/"rpc").exists())
+            data=self.payload(tag,recovered,"continue here")
+            receipt=self.request(data=data,expected=201)
+            self.assertEqual(receipt["delivery"],"submitted")
+            self.assertEqual(self.request(data=data,expected=201),receipt)
+        rpc=[json.loads(s) for s in (self.lab.home/"rpc").read_text().splitlines()]
+        self.assertEqual(rpc,[["initialize",None,None],["thread/resume",sid,None],
+                             ["turn/start",sid,[dict(type="text",text="continue here")]]])
+        self.request("/connections",self.lab.settings([]))
+        self.request("/connections",dict(self.lab.settings([]),codexTasks=True,codexChat=True))
+        self.assertFalse(self.poll()["agentRoutes"])
+        self.request(data=data,expected=409)
+
+    def test_manual_reassignment_invalidates_idle_recipient(self):
+        sid=self.lab.begin('claude')
+        task=self.poll()["tasks"][0]
+        self.lab.end("claude",sid)
+        tag,route=next(iter(self.poll()["agentRoutes"].items()))
+        fake=dict(task,id="manual",agentId="manual")
+        self.request("/tasks/active",dict(tasks=[fake]))
+        self.request("/tasks/active",dict(tasks=[]))
+        self.assertNotIn(tag,self.poll()["agentRoutes"])
+        self.request(data=self.payload(tag,route,'never redirect'),expected=409)
+        self.assertFalse(self.lab.received(sid))
+
+    def test_upgrade_uses_last_assigned_turn_only_and_rejects_replaced_log(self):
+        sid=self.lab.begin("claude")
+        tag,route=next(iter(self.poll()["agentRoutes"].items()))
+        self.lab.end("claude",sid)
+        self.poll()
+        self.server.shutdown()
+        self.server.server_close()
+        self.server.codex_tasks.returns_path.unlink()
+        # An unrelated completed session in the same CLI is not a destination.
+        unassigned=self.lab.begin("claude")
+        self.lab.end("claude",unassigned)
+        self.start_server()
+        idle=self.poll()
+        self.assertEqual(list(idle["agentRoutes"]),[tag])
+        restored=idle["agentRoutes"][tag]
+        self.assertEqual(restored["scope"],route["scope"])
+        path=self.lab.locations["claude",sid]
+        moved=path.with_suffix(".moved")
+        path.rename(moved)
+        path.write_bytes(moved.read_bytes())
+        self.assertFalse(self.poll()["agentRoutes"])
+        self.request(data=self.payload(tag,restored,"do not redirect"),expected=409)
+        self.assertFalse(self.lab.received(sid) or self.lab.received(unassigned))
+
     def test_grok_input_only(self):
         sid=self.lab.begin('grok-cli')
         self.lab.locations['grok-cli',sid].write_text('')
@@ -290,8 +438,8 @@ class AutoRouteTests(unittest.TestCase):
     def test_external_turn_after_toda_and_multi_select(self):
         sid=self.lab.begin('claude')
         tag,route=next(iter(self.poll()['agentRoutes'].items()))
-        self.request(data=self.payload(tag,route,'check'),expected=201)
         self.lab.end('claude',sid)
+        self.request(data=self.payload(tag,route,'check'),expected=201)
         self.wait(lambda b:self.lab.received(sid)==['check'] and b['agentRoutes'][tag]['mode']=='resume')
         self.lab.begin('claude',sid)
         self.poll()
@@ -314,7 +462,7 @@ class AutoRouteTests(unittest.TestCase):
     def test_busy_agent_missing_or_ambiguous_workspace(self):
         sid=self.lab.begin('grok-cli')
         tag,route=next(iter(self.poll()['agentRoutes'].items()))
-        self.request(data=self.payload(tag,route,'do not send'),expected=201)
+        self.request(data=self.payload(tag,route,'do not send'),expected=409)
         meta=self.lab.home/'.grok/agent-host/sessions'/sid/'meta.json'
         meta.write_text(json.dumps(dict(sessionId=sid,workspacePaths=[str(self.lab.home),str(self.lab.home/'work')])))
         self.lab.end('grok-cli',sid)

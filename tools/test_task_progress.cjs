@@ -38,6 +38,20 @@ const file=pathToFileURL(path.resolve(__dirname,'../output/Toda-Chat.html')).hre
   assert.equal(await active.evaluate(el=>getComputedStyle(el).cursor),'default');
   await active.hover();
   assert.match(await tip.innerText(),/40 毫秒/);
+  const long='逐列检查首页右侧统计卡片中的输入与输出数字是否会在缩小窗口后换行';
+  const setLabel=label=>p.evaluate(label=>{
+   const {step,stages}=desk.list[0].progress;
+   stages[step-1].label=label;
+   dispatchEvent(new CustomEvent('notch:tasks',{detail:desk.list}));
+  },label);
+  await setLabel(long);
+  assert(await active.locator('.stage-name').evaluate(n=>n.clientHeight===30&&n.scrollHeight>n.clientHeight));
+  assert.equal(await tip.locator('strong').textContent(),long);
+  await setLabel('逐列核对 首页数字排版');
+  assert.equal(await tip.locator('strong').count(),0);
+  assert(await active.locator('.stage-name').evaluate(n=>n.scrollHeight===30));
+  await centered();
+  await setLabel('缩短首页卡片 入场间隔');
   await messages.evaluate(el=>{
    const items=[...el.children];
    for(let i=0;i<16;i++)el.append(items[i%items.length].cloneNode(true));

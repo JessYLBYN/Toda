@@ -27,9 +27,9 @@ def simulate(provider, secret, payload, **opts):
  with (home/"calls").open("a") as stream: stream.write("1")
  if sys.argv[3]=="fallback" and attempt==0: raise ChatError(502,"model_limit")
  time.sleep(.25)
- return response(source,1,json.dumps([dict(id=0,label="查布局",detail="检查列表的对齐方式。"),
-  dict(id=1,label="调间距",detail="将卡片间距从 16 像素改为 12 像素。"),
-  dict(id=2,label="做回归",detail="确认窄屏上的展示效果。")]))
+ return response(source,1,json.dumps([dict(id=0,label="复核任务列表 卡片对齐方式",detail="检查列表的对齐方式。"),
+  dict(id=1,label="将卡片间距 缩至12像素",detail="将卡片间距从 16 像素改为 12 像素。"),
+  dict(id=2,label="在小屏回测 列表显示效果",detail="确认窄屏上的列表能否完整显示。")]))
 models.invoke=simulate
 home=Path(sys.argv[1])
 source=sys.argv[2]
@@ -42,14 +42,15 @@ server.chat_store=ChatStore(home/"db")
 bridge=server.codex_chat=CodexChat("private-thread","01-curious",server.chat_store)
 bridge.online=True
 bridge.turn="live"
-def steer(method,params):
- assert method=="turn/steer" and params["threadId"]=="private-thread" and params["expectedTurnId"]=="live"
+def enqueue(method,params):
+ assert method=="thread/queue/add" and params["threadId"]=="private-thread"
  assert params["input"]==[dict(type="text",text="保持原有配色")]
- with (home/"steered").open("a") as stream: stream.write("1")
-bridge.call=steer
+ with (home/"queued").open("a") as stream: stream.write("1")
+ return dict(queuedSubmission=dict(id="receipt",clientUserMessageId=params["clientUserMessageId"]))
+bridge.call=enqueue
 def update(index):
  with bridge.lock:
-  labels=["复核任务列表布局","调整列表卡片间距从16到12像素","小屏幕回归检查"]
+  labels=["复核任务列表布局，检查卡片是否对齐","调整列表卡片间距从16到12像素","小屏幕回归检查列表显示效果"]
   steps=[dict(step=s,status="completed" if i<index else "inProgress" if i==index else "pending") for i,s in enumerate(labels)]
   bridge.event(dict(method="turn/plan/updated",params=dict(turnId="live",plan=steps,explanation="private")))
 update(1)
@@ -111,26 +112,40 @@ const server=spawn('python3',['-B','-c',fixture,home,source,fallback?'fallback':
   assert.match(await current.textContent(),/卡片间距/);
   const waitTitle=text=>page.waitForFunction(text=>
    document.querySelector('.stage-list [aria-current=step] .stage-name')?.textContent===text,text);
-  await waitTitle('调间距');
-  assert.deepEqual(await $('.stage-list li').evaluateAll(rows=>rows.map(r=>r.dataset.phase)),['done','current','next']);
-  await current.hover();
-  await $('#stageTip').waitFor();
-  assert.match(await $('#stageTip').innerText(),/12 像素/);
+  await waitTitle('将卡片间距 缩至12像素');
+  assert.deepEqual(await $('.stage-list li').evaluateAll(rows=>rows.map(r=>r.dataset.phase)),['done','current']);
+  // Each title and its tooltip arrive together. Moving across the rail is local.
+  const pairs=[
+   ['复核任务列表 卡片对齐方式','检查列表的对齐方式。'],
+   ['将卡片间距 缩至12像素','将卡片间距从 16 像素改为 12 像素。'],
+   ['在小屏回测 列表显示效果','确认窄屏上的列表能否完整显示。']
+  ];
+  for(const i of [1,0,1]){
+   const title=$('.stage-list .stage-name').nth(i);
+   assert.equal(await title.textContent(),pairs[i][0]);
+   await title.hover();
+   await $('#stageTip').waitFor();
+   assert.equal(await $('#stageTip span').textContent(),pairs[i][1]);
+   assert.equal(await current.textContent(),'将卡片间距 缩至12像素');
+  }
+  assert.equal(calls(),attempts,'repeated hovers must reuse the matching explanation');
   assert.equal(await $('#messages .message').count(),0);
   assert.equal(await $('#chatProvider').count(),0);
   await $('#chatInput').fill('保持原有配色');
   await click('sendButton');
   await $('#messages .message.own').waitFor();
-  assert.equal(fs.statSync(path.join(home,'steered')).size,1);
-  assert.equal(calls(),attempts,'chat text must go to the same Codex turn, never the summary model');
+  assert.equal(fs.statSync(path.join(home,'queued')).size,1);
+  assert.equal(await $('#messages .message-delivery').count(),0);
+  assert.equal(calls(),attempts,'chat text must go to the same Codex queue, never the summary model');
   server.stdin.write('2\n');
-  await waitTitle('做回归');
+  await waitTitle('在小屏回测 列表显示效果');
+  assert.equal(await $('.stage-list li').count(),3);
   assert.equal(calls(),attempts,'step change must not cause another call');
   await click('openSettings');await click('generalTab');await click('openAgents');
   await $('[name=agent][value=codex]').uncheck();
   await click('saveSetup');
   await $('[data-thread="Captain-1"]').click();
-  await waitTitle('小屏幕回归检查');
+  await waitTitle('小屏幕回归检查列表显示效果');
   server.stdin.write('3\n');
   await $('#taskProgress').waitFor({state:'hidden'});
   assert.equal(calls(),attempts);

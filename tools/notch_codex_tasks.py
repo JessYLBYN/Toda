@@ -160,44 +160,48 @@ class CaptainRotation:
         # including older turns that became visible late in the scan.
         sessions = {row["id"]: self.session_key(row.get("sessionId") or row["id"],
                                                 row.get("agentId", "codex")) for row in rows}
-        live = set(sessions)
+        live = {row["id"] for row in rows if "endedAt" not in row and row.get("active") is not False}
         busy = Counter(pinned)
-        kept = {key: captain for key, (captain, _) in self.records.items()
-                if key in live and key in self.running and captain not in busy}
-        busy.update(kept.values())
+        assigned = {key: captain for key, (captain, _) in self.records.items()
+                    if key in live and key in self.running and captain not in busy}
+        busy.update(assigned.values())
         self.running = live
-        # Reserve original owners for all returning sessions first. Only then
-        # consider former substitutes, so a new row cannot take a free owner.
-        reserved = {}
-        for primary in (True, False):
-            for key, session in sessions.items():
-                if key in kept or key in reserved:
-                    continue
-                crew = self.owners.get(session, ())
-                for captain in (crew[:1] if primary else crew[1:]):
-                    if not busy[captain]:
-                        reserved[key] = captain
-                        busy[captain] += 1
-                        break
         records = {key: value for key, value in self.records.items()
-                   if key in kept or value[1] > now - ROTATION}
+                   if key in assigned or value[1] > now - ROTATION}
         # Insertion order breaks ties between turns found during a single poll.
         last = {captain: (i, key) for i, (key, (captain, _)) in enumerate(records.items())}
-        result = []
-        for index, row in enumerate(rows, start=len(records)):
-            key = row["id"]
-            captain = kept.get(key)
-            if not captain:
-                captain = reserved.get(key)
+        index = len(records)
+        # A short turn that ended between polls may still need a recipient.
+        # Allocate it only after every live turn has a captain.
+        for running in (True, False):
+            pending = [key for key in sessions if key not in assigned and (key in live) == running]
+            # Reserve free original owners before considering former substitutes.
+            for primary in (True, False):
+                for key in pending:
+                    if key in assigned:
+                        continue
+                    crew = self.owners.get(sessions[key], ())
+                    for captain in (crew[:1] if primary else crew[1:]):
+                        if not busy[captain]:
+                            assigned[key] = captain
+                            busy[captain] += 1
+                            break
+            for key in pending:
+                captain = assigned.get(key)
                 if not captain:
-                    captain = min(self.captains, key=lambda c: (busy[c], last[c][0] if c in last else -1))
+                    # Idle captains rotate by recency. Once everyone is busy,
+                    # start each additional round in roster order.
+                    captain = min(self.captains, key=lambda c: (
+                        busy[c], last[c][0] if not busy[c] and c in last else -1))
                     busy[captain] += 1
+                    assigned[key] = captain
                 records.pop(key, None)
                 records[key] = (captain, now)
                 last[captain] = (index, key)
-            result.append(dict(row, captainId=captain))
+                index += 1
+        result = [dict(row, captainId=assigned[row["id"]]) for row in rows]
         self.remember((sessions[t["id"]], t["captainId"]) for t in result)
-        retain = live.union(key for _, key in last.values())
+        retain = set(sessions).union(key for _, key in last.values())
         self.save({key: value for key, value in records.items() if key in retain})
         return result
 
@@ -206,6 +210,23 @@ class CodexTasks:
     def __init__(self, config, captains):
         self.config = config
         self.rotation = CaptainRotation(config.path.with_name("captain-rotation.json"), captains)
+        # The last private recipient has a different lifetime from Home's 24h history.
+        # Store opaque identities only, never a transcript, directory or native session ID.
+        self.returns_path = config.path.with_name("captain-returns.json")
+        self.returns = {}
+        self.legacy = {}
+        try:
+            for captain, entry in json.loads(self.returns_path.read_bytes()).items():
+                if (captain in self.rotation.captains and isinstance(entry, list) and len(entry) == 3
+                        and all(isinstance(v, str) for v in entry)
+                        and all(re.fullmatch(r"[0-9a-f]{64}", v) for v in entry[1:])):
+                    self.returns[captain] = entry
+        except FileNotFoundError:
+            # On upgrade, accept only the last exact turn previously assigned
+            # to a captain. A project name or an owner alone cannot restore it.
+            self.legacy = {c:key for key,(c,_) in self.rotation.records.items()}
+        except (OSError, ValueError, AttributeError, RecursionError):
+            pass
         self.lock = threading.Lock()
         self.cache = {}
         self.external_history = {}
@@ -225,6 +246,74 @@ class CodexTasks:
     def identity(task):
         return task["agentId"].casefold(), task.get("sessionId") or task["id"]
 
+    def save_returns(self, recipients):
+        if self.returns != recipients or self.legacy:
+            self.legacy.clear()
+            self.returns = recipients
+            self.rotation.write(self.returns_path, recipients)
+
+    def revoke(self, state):
+        with self.lock:
+            permitted = enabled(state)
+            self.agents.revoke(permitted)
+            if state.get("codexTasks") and state.get("codexChat"):
+                permitted.add("codex")
+            self.save_returns({c:v for c,v in self.returns.items() if v[0] in permitted})
+
+    def return_key(self, task):
+        source, sid = self.identity(task)
+        if source == "codex":
+            path = self.logs.get(sid)
+            if not path or path not in self.cache:
+                return None
+            identity = self.cache[path][0][0]
+        else:
+            record = self.agents.records.get((source, sid))
+            if not record or record.invalid:
+                return None
+            path, identity = record.path, record.identity
+        file_key = hashlib.sha256(f"{path}:{identity}".encode()).hexdigest()
+        return [source, self.rotation.session_key(sid, source), file_key]
+
+    def recipients(self, state, active, assigned, finished):
+        permitted = enabled(state)
+        if state.get("codexTasks") and state.get("codexChat"):
+            permitted.add("codex")
+        busy = Counter(t["captainId"] for t in active)
+        saved = {c:v for c,v in self.returns.items() if v[0] in permitted and c not in busy}
+        # A reassignment cancels the previous recipient, including across agent types.
+        # Never infer an address from a matching project title or an external snapshot.
+        for task in sorted(assigned, key=lambda t:t.get("endedAt",0)):
+            captain = task["captainId"]
+            if task["agentId"] not in permitted:
+                continue
+            key = self.return_key(task)
+            if not key:
+                continue
+            saved = {c:v for c,v in saved.items() if v[1] != key[1]}
+            if not busy[captain] or (busy[captain] == 1 and "endedAt" not in task):
+                saved[captain] = key
+        idle = {v[1]:c for c,v in saved.items() if c not in busy}
+        result = []
+        for task in finished:
+            if task["status"] not in ("Completed", "Failure", "Cancelled") or task["agentId"] not in permitted:
+                continue
+            # A whole follow-up can finish between two polls. The turn number
+            # changes, but the original provider, session and log must still match.
+            source, sid = self.identity(task)
+            captain = idle.get(self.rotation.session_key(sid, source))
+            previous = task.get("captainId")
+            if (not captain and self.legacy.get(previous) == task["id"]
+                    and previous not in busy and previous not in saved):
+                key = self.return_key(task)
+                if key and previous in self.rotation.owners.get(key[1], ()):
+                    saved[previous] = key
+                    captain = previous
+            if captain and saved[captain] == self.return_key(task):
+                result.append(dict(task, captainId=captain))
+        self.save_returns(saved)
+        return result
+
     def update_manual(self, previous, current, tasks):
         # External snapshots are memory-only. Record removals here, including
         # short jobs that start and end between two inbox polls.
@@ -233,6 +322,8 @@ class CodexTasks:
             added = [t for key, t in current.items() if key not in previous]
             if added:
                 self.rotation.note_pinned(added, now)
+                used = {t["captainId"] for t in added}
+                self.save_returns({c:v for c,v in self.returns.items() if c not in used})
             active = {self.identity(t) for t in current.values()}
             for key in active:
                 self.external_history.pop(key, None)
@@ -262,12 +353,15 @@ class CodexTasks:
             return [], []
         cache = {}
         candidates = []
+        retained = {v[1] for v in self.returns.values() if v[0] == "codex"}
         for path in folder.rglob("*.jsonl"):
             try:
                 if path.is_symlink() or not path.is_file():
                     continue
                 stat = path.stat()
-                if stat.st_mtime < now - HISTORY_SECONDS or stat.st_mtime > now + 60:
+                session = path.stem[-36:] if path.stem.startswith("rollout-") else path.stem
+                remembered = bool(retained) and self.rotation.session_key(session) in retained
+                if (stat.st_mtime < now - HISTORY_SECONDS and not remembered) or stat.st_mtime > now + 60:
                     continue
                 identity = (stat.st_dev, stat.st_ino)
                 fingerprint = (identity, stat.st_size, stat.st_mtime_ns)
@@ -289,7 +383,8 @@ class CodexTasks:
                 started, ended, status = state
                 if ended is None and stat.st_mtime < now - STALE:
                     ended, status = int(stat.st_mtime * 1000), "Inactive"
-                if ended is not None and (ended < started or not (now-HISTORY_SECONDS)*1000 < ended <= (now+60)*1000):
+                if ended is not None and (ended < started or ended > (now+60)*1000 or
+                                          ended <= (now-HISTORY_SECONDS)*1000 and not remembered):
                     continue
                 candidates.append((started, path, ended, status))
             except (OSError, TypeError, ValueError, OverflowError):
@@ -328,8 +423,8 @@ class CodexTasks:
             (recent if "endedAt" in task else rows).append(task)
         return rows, recent
 
-    def snapshot(self, state, manual, *, refresh=False, routes=None, agent_records=None):
-        """Keep historical rows out of assignments, chat routes and progress summaries."""
+    def snapshot(self, state, manual, *, refresh=False, routes=None, agent_records=None, returning=None):
+        """History never allocates a captain. A verified prior assignment may receive a follow-up."""
         with self.lock:
             now = time.time()
             key = state["revision"]
@@ -337,9 +432,11 @@ class CodexTasks:
                 self.reset()
                 self.key = key
             active = list(manual)
+            idle = []
             if not (state.get("codexTasks") or enabled(state)) or not self.rotation.captains:
                 self.reset()
                 self.agents.revoke(set())
+                self.save_returns({})
             else:
                 if refresh or time.monotonic() >= self.deadline:
                     self.rows, self.recent = [], []
@@ -348,7 +445,8 @@ class CodexTasks:
                             self.rows, self.recent = self.scan(now)
                         except OSError:
                             self.logs = {}
-                    for record, task in self.agents.scan(state, now):
+                    retained = {v[1] for v in self.returns.values() if v[0] != "codex"}
+                    for record, task in self.agents.scan(state, now, retained):
                         if "endedAt" in task:
                             owner = self.rotation.records.get(task["id"])
                             crew = self.rotation.owners.get(self.rotation.session_key(record.sid, record.source))
@@ -377,6 +475,9 @@ class CodexTasks:
                     active.extend(assigned[:len(rows)])
                     for task, owned in zip(brief, assigned[len(rows):]):
                         task["captainId"] = owned["captainId"]
+                    idle = self.recipients(state, active, assigned, filter(eligible,self.recent))
+                    if returning is not None:
+                        returning.extend(idle)
                     if agent_records is not None:
                         agent_records.update({k:r for k,r in self.agents.records.items()
                                               if k not in bound and k[0] not in unknown})
@@ -404,7 +505,7 @@ class CodexTasks:
             if routes is not None and state.get('codexChat'):
                 # Only locally discovered turns may acquire a write route.
                 # /tasks/active snapshots are never evidence of thread ownership.
-                trusted = {t["sessionId"] for t in active[len(manual):] + self.recent if t["agentId"] == "codex"}
+                trusted = {t["sessionId"] for t in active[len(manual):] + idle if t["agentId"] == "codex"}
                 routes.update({k:v for k,v in self.logs.items() if k in trusted and
                                all(t.get("sessionId") != k for t in manual)})
             return active, recent

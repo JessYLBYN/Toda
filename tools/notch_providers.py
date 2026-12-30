@@ -60,6 +60,18 @@ def summary_models(key, env):
     return (primary,)
 
 
+def search_models(key, env):
+    """A separate retrieval role on the same authorized provider."""
+    name = env.get("TODA_"+key.upper()+"_SEARCH_MODEL")
+    if name is None:
+        return summary_models(key, env)
+    if not MODEL_NAME.fullmatch(name):
+        return ()
+    if key=="kaon" and name!=KAON_FALLBACK:
+        return name, KAON_FALLBACK
+    return (name,)
+
+
 def call_key(key, response_id):
     return hashlib.sha256((key + ":" + response_id).encode()).hexdigest()
 

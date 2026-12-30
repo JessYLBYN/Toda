@@ -148,6 +148,7 @@ class Record:
     cwd: Optional[Path] = None
     offset: int = 0
     modified: int = 0
+    scanned_ms: int = 0
     started: int = 0
     ended: int = 0
     status: str = "Running"
@@ -174,9 +175,11 @@ class Record:
         self.ended = max(when, self.started)
         self.status = "Failure" if failed else "Completed"
 
-    def read(self, row, pos, stamp, fresh):
+    def read(self, row, pos, stamp, fresh, share_since=None):
         when = row.get("timestamp") or row.get("created_at")
-        when = int(timestamp(when) * 1000) if when else stamp
+        # File mtime also changes when a new line is appended. It cannot date old messages.
+        captured = int(timestamp(when) * 1000) if when else self.scanned_ms
+        when = captured if when else stamp
         msg = row.get("message") or {}
         if not isinstance(msg, dict):
             return
@@ -206,6 +209,7 @@ class Record:
                 return
             if row.get("source") in ("USER_EXPLICIT", "USER") and row.get("type") == "USER_INPUT":
                 role = "user"
+                content = row.get("content",content)
             elif row.get("source") == "MODEL" and row.get("type") == "PLANNER_RESPONSE":
                 role = "assistant"
                 content = row.get("content")
@@ -219,9 +223,11 @@ class Record:
                 isinstance(p,dict) and p.get("type") == "tool_result" for p in content):
             return
         if role == "user":
-            # Match an imminent CLI echo without keeping the native user's input.
+            # Only the digest is needed for matching CLI echoes.
             prompt = visible_text(content) if fresh else ""
             self.start(when, pos, fresh, hashlib.sha256(prompt.strip().encode()).digest() if prompt else None)
+            if prompt and share_since and captured>=share_since:
+                self.events.append(("prompt",prompt,captured))
         elif role == "assistant":
             model = msg.get("model") or row.get("model")
             if isinstance(model, str) and model:
@@ -230,15 +236,17 @@ class Record:
                 text = visible_text(content)
                 if text:
                     kind = "text" if terminal or self.source in ("cursor","grok-cli") else "step"
-                    self.events.append((kind, text[:8000]))
+                    self.events.append((kind, text[:8000], captured if share_since else 0))
                 elif isinstance(content, list) and any(isinstance(p, dict) and
                         p.get("type") == "tool_use" for p in content):
                     self.events.append(("tool", ""))
             if terminal:
                 self.end(when)
 
-    def scan(self, stat, fresh):
+    def scan(self, stat, fresh, share_since=None):
+        started = time.time_ns()//1000000
         if (self.offset, self.modified) == (stat.st_size, stat.st_mtime_ns):
+            self.scanned_ms = started
             return
         with self.path.open("rb") as stream:
             opened = os.fstat(stream.fileno())
@@ -262,12 +270,14 @@ class Record:
                 if too_long:
                     continue
                 try:
-                    self.read(json.loads(raw), pos, int(stat.st_mtime*1000), fresh)
+                    self.read(json.loads(raw), pos, int(stat.st_mtime*1000), fresh, share_since)
                 except BAD:
                     continue
         self.modified = stat.st_mtime_ns
+        if self.offset == stat.st_size:
+            self.scanned_ms = started
 
-    def task(self, now):
+    def task(self, now, retained=False):
         if not self.started or self.invalid or self.started > (now+60)*1000:
             return None
         status, ended = self.status, self.ended
@@ -282,7 +292,7 @@ class Record:
                     description=NAMES[SOURCES[self.source]],
                     model=self.model, status=status, startedAt=self.started)
         if ended:
-            if ended < (now-DAY)*1000:
+            if ended < (now-DAY)*1000 and not retained:
                 return None
             task.update(active=False, endedAt=max(self.started, ended))
         return task
@@ -368,8 +378,9 @@ class AgentDiscovery:
                         continue
                 yield path.stem, path, cwd
 
-    def scan(self, state, now):
+    def scan(self, state, now, retained=()):
         current, ambiguous = {}, set()
+        remembered = set()
         prompts = self.grok_inputs(now) if "grok-cli" in enabled(state) else {}
         for source in sorted(enabled(state)):
             since = max(self.since, state["since"][source]/1000)
@@ -381,9 +392,11 @@ class AgentDiscovery:
                     try:
                         stat = path.stat()
                         prompt = prompts.get(sid) if source == "grok-cli" else None
-                        if not now-DAY <= stat.st_mtime <= now+60 and not prompt:
-                            continue
                         key = source, sid
+                        if retained and hashlib.sha256(f"{source}:{sid}".encode()).hexdigest() in retained:
+                            remembered.add(key)
+                        if (stat.st_mtime>now+60 or stat.st_mtime<now-DAY and key not in remembered) and not prompt:
+                            continue
                         if key in current:
                             ambiguous.add(key)
                             continue
@@ -394,7 +407,8 @@ class AgentDiscovery:
                                     or (stat.st_size == old.offset and stat.st_mtime_ns != old.modified)):
                             old, fresh = None, False
                         record = old or Record(source, sid, path, identity)
-                        record.scan(stat, fresh)
+                        share_since = state.get("dialogueSince",{}).get(source)
+                        record.scan(stat, fresh, share_since)
                         if not old and record.ended and record.ended < since*1000:
                             record.events.clear()
                         if source == "grok-cli":
@@ -403,7 +417,7 @@ class AgentDiscovery:
                             if record.input_only and prompt and record.started != prompt:
                                 record.start(prompt, prompt, prompt >= since*1000)
                         elif source in ("cursor", "antigravity") and record.started and (
-                                not record.ended or record.events or record.cwd or record.held):
+                                not record.ended or record.events or record.cwd or record.held or key in remembered):
                             record.cwd = self.index.lookup(source, sid)
                         current[key] = record
                     except BAD:
@@ -414,4 +428,4 @@ class AgentDiscovery:
             current.pop(key, None)
         self.records = current
         self.index.retain(current)
-        return [(record, task) for record in current.values() if (task := record.task(now))]
+        return [(r, task) for k,r in current.items() if (task := r.task(now, k in remembered))]

@@ -67,6 +67,23 @@ class TestSession(unittest.TestCase):
             self.open("unsupported")
         self.assertTrue(self.open("resume").online)
         self.assertEqual(self.store.read(0)['messages'],[])
+    def test_busy_session_does_not_record_a_local_placeholder(self):
+        agent=ClaudeSession("claude",str(uuid4()),"01-curious",self.store,"Claude Code")
+        agent.online=True
+        started=[]
+        agent.start=started.append
+        entry=agent.send(self.msg)
+        self.assertEqual(self.store.delivery(entry),"submitted")
+        self.assertEqual(agent.send(self.msg),entry)
+        second=dict(self.msg,clientId="second",text="next")
+        with self.assertRaisesRegex(ChatError,"agent_busy"):
+            agent.send(second)
+        agent.finish()
+        self.assertEqual(started,[self.msg["text"]])
+        self.assertEqual(len(self.store.read(0)["messages"]),1)
+        agent.send(second)
+        self.assertEqual(started,[self.msg["text"],"next"])
+
     def test_original_thread(self):
         agent=self.open("load")
         with self.assertRaisesRegex(ChatError,"wrong_thread"):

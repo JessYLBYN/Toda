@@ -295,7 +295,7 @@ async function check(browser,file,width,height,touch=false){
  const totals=await page.evaluate(()=>{
   const digits=id=>[...document.querySelectorAll(id+' .digit:not(.unused)')].map(d=>d.firstChild.dataset.value).join('');
   return [null,0,1234567890,Number.MAX_SAFE_INTEGER,900,901].map(total=>{
-   renderUsage({total},true);
+   renderUsage({total:37},total,true);
    const m=document.getElementById('orderMeter');
    return [digits('#meter'),digits('#orderMeter'),m.scrollWidth<=m.clientWidth+1];
   });

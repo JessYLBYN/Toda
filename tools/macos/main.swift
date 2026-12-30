@@ -21,6 +21,11 @@ final class EdgePanel:NSPanel {
 }
 final class SurfaceView:WKWebView {
     override func acceptsFirstMouse(for event:NSEvent?)->Bool { true }
+    // WKWebView implements NSTextInputClient at runtime. Report the real
+    // status-bar panel level so input methods can place candidates above it.
+    @objc func windowLevel() -> Int {
+        window?.level.rawValue ?? NSWindow.Level.normal.rawValue
+    }
 }
 
 @MainActor final class TodaLauncher:NSObject,NSApplicationDelegate,WKUIDelegate,WKNavigationDelegate,WKDownloadDelegate,WKScriptMessageHandler {
@@ -36,6 +41,12 @@ final class SurfaceView:WKWebView {
     var moving=false,dragging=false,tracking=false
     var timer:Timer?
     var inside=false, anchored=false
+    var topSuppressed=false
+    var nextBarCheck=0.0
+    var spaceChanged=false
+    #if VERIFY
+    var simulatedBarVisible=true
+    #endif
     var enteredAt:Double?,leftAt:Double?
     var screenArgs:[Int]=[]
     let activity=MenuActivity()
@@ -65,6 +76,7 @@ final class SurfaceView:WKWebView {
         if AXIsProcessTrustedWithOptions([prompt:true] as CFDictionary) {activity.refresh()}
     }
     @objc func reveal(){
+        guard !topSuppressed else{return}
         anchored=true
         call("openHome()")
     }
@@ -80,6 +92,7 @@ final class SurfaceView:WKWebView {
     }
     @objc func updateDisplay(){
         guard let display=NSScreen.screens.first else{return}
+        nextBarCheck=0
         let f=display.frame, safe=display.safeAreaInsets
         let height=max(safe.top, f.maxY-display.visibleFrame.maxY)
         let bar=Int(height >= 22 && height <= 64 ? height : max(24,NSStatusBar.system.thickness))
@@ -140,6 +153,7 @@ final class SurfaceView:WKWebView {
         prompt=state["prompt"] as? Bool ?? false
         let inMotion=state["moving"] as? Bool == true
         if edge != position || moving != inMotion {
+            nextBarCheck=0
             inside=false;leftAt=nil;enteredAt=nil
             // Don't immediately open the strip under a stationary pointer on drop.
             if moving && !inMotion {
@@ -186,7 +200,8 @@ final class SurfaceView:WKWebView {
                 window.displayIfNeeded()
             }
         }
-        if !window.isVisible {window.orderFrontRegardless()}
+        syncVisibility(at:ProcessInfo.processInfo.systemUptime)
+        if !topSuppressed && !window.isVisible {window.orderFrontRegardless()}
         if timer==nil {
             #if !VERIFY
             let t=Timer(timeInterval:1.0/30,repeats:true){ [weak self] _ in
@@ -198,6 +213,54 @@ final class SurfaceView:WKWebView {
             #endif
         }
     }
+    @objc func presentationChanged(){
+        nextBarCheck=0
+        spaceChanged=true
+    }
+    func syncVisibility(at now:Double){
+        if edge != "top" || moving || tracking || window.attachedSheet != nil {
+            setTopSuppressed(false)
+            nextBarCheck=0
+        }else if now>=nextBarCheck {
+            #if VERIFY
+            let visible=simulatedBarVisible,forced=false
+            #else
+            let options=NSApp.currentSystemPresentationOptions
+            let forced=options.contains(.hideMenuBar)
+            let auto=options.contains(.autoHideMenuBar) || options.contains(.fullScreen)
+            let nearTop=NSEvent.mouseLocation.y >= screenRect.maxY-70
+            // Sample independently of the pointer polling frequency. Recheck
+            // quickly during reveal, auto-hide, and full-screen animations.
+            let dynamic=auto || topSuppressed || spaceChanged ||
+                (NSScreen.screens.first.map{screenRect.maxY-$0.visibleFrame.maxY<16} ?? false)
+            nextBarCheck=now+(nearTop || spaceChanged ? 0.12 : dynamic ? 0.35 : 0.8)
+            let visible = !forced && (TopMenuBar.sample(width:screenRect.width) ?? NSMenu.menuBarVisible())
+            #endif
+            // With auto-hide the bar can retract as the pointer moves down into
+            // an explicitly opened panel. Let that interaction finish.
+            let interacting=wide && !topSuppressed && !spaceChanged && !forced &&
+                (window.isKeyWindow || (inside && !anchored))
+            setTopSuppressed(!visible && !interacting)
+            spaceChanged=false
+        }
+    }
+    func setTopSuppressed(_ hide:Bool){
+        guard topSuppressed != hide else{return}
+        topSuppressed=hide
+        inside=false
+        enteredAt=nil
+        leftAt=nil
+        anchored=false
+        if hide {
+            // Remove the native hit region too. Layout updates must not bring
+            // the panel back until the system menu is actually visible again.
+            window.orderOut(nil)
+            call("hide(true)")
+        }else{
+            if !window.isVisible {window.orderFrontRegardless()}
+            activity.refresh()
+        }
+    }
     // CGRect excludes maxY. The topmost screen row is exactly maxY in
     // AppKit and y=0 in WebKit. Keep the original coordinates for events.
     func hitPoint(_ p:NSPoint)->NSPoint {
@@ -205,6 +268,8 @@ final class SurfaceView:WKWebView {
     }
     func pointer(_ p:NSPoint,at now:Double){
         guard !hits.isEmpty, window.attachedSheet==nil else{return}
+        syncVisibility(at:now)
+        guard !topSuppressed else{return}
         if tracking {
             // The launcher is as narrow as 14pt. Track from mouse-down,
             // even when the first movement is already outside our window.
@@ -272,6 +337,9 @@ final class SurfaceView:WKWebView {
         }
         updateDisplay()
         NotificationCenter.default.addObserver(self,selector:#selector(updateDisplay),name:NSApplication.didChangeScreenParametersNotification,object:nil)
+        for name in [NSWorkspace.activeSpaceDidChangeNotification,NSWorkspace.didActivateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(presentationChanged),name:name,object:nil)
+        }
         do {try installSurface()}catch{return stop("无法加载菜单栏资源。")}
         startService()
     }

@@ -66,3 +66,11 @@
 #connections .connection-tabs button[aria-pressed=true] {background:var(--panel-selected);box-shadow:var(--panel-highlight);color:var(--panel-link)}
 .connect-row[hidden] {display:none}
 #permissionInfo,#planSharingInfo {unicode-bidi:plaintext}
+.connect-row label.dialogue-consent {
+ grid-column:1/-1;min-height:0;align-items:flex-start;padding:0 2px 5px;
+ color:var(--secondary);font-size:11.5px;line-height:1.45;unicode-bidi:plaintext
+}
+.connect-row label.dialogue-consent[hidden]{display:none}
+.dialogue-consent input[name=dialogue]{
+ flex:none;position:static;opacity:1;appearance:auto;width:14px;height:14px;margin:1px 0 0;accent-color:var(--panel-link)
+}

@@ -109,7 +109,7 @@ async function check(){
      }));
      const current=$('#taskProgress [aria-current=step]');
      await inside('#taskProgress');
-     assert.equal(await current.locator('.stage-name').textContent(),'调整节奏');
+     assert.equal(await current.locator('.stage-name').textContent(),'缩短首页卡片 入场间隔');
      assert.equal(await $('#taskProgress [data-phase=done]').count(),7);
      assert.equal(await $('#compactStage').isVisible(),width<=530);
      assert(await $('#taskProgress').evaluate(el=>el.getBoundingClientRect().left>=
@@ -176,21 +176,24 @@ async function check(){
      assert.equal(await $('.message.own p').last().textContent(),'在此页试发一条消息');
     }
     if(key==='usage'){
-     assert.equal(await $('#inputLabel').textContent(),'输入');
+     assert.equal(await $('#inputLabel').textContent(),'今日输入');
+     assert.equal(await $('#totalLabel').textContent(),'今日总量');
      assert.equal(await $('#usageDate').count(),0);
      assert.equal(await $('#usageState').isVisible(),false);
      assert.equal(await $('#usageDays button').count(),7);
      assert.equal(await $('.hour').count(),24);
      assert.equal(await $('.hour>span:visible').count(),width<=480?12:24);
      assert(await $('#usagePanel').evaluate(panel=>panel.scrollWidth<=panel.clientWidth+1));
-     const today=await $('#summaryCount').textContent();
+     const counters=await $('#menuSummary .summary-count,#menuSummary strong').allTextContents();
      await $('#usageDays button').first().click();
      assert(await $('#dayTotals').isVisible());
-     assert.equal(await $('#summaryCount').textContent(),today);
+     assert.deepEqual(await $('#menuSummary .summary-count,#menuSummary strong').allTextContents(),counters);
      assert.equal(await $('#usageState').textContent(),'');
      assert(await page.evaluate(()=>{
       const read=id=>Number(document.getElementById(id).textContent.replaceAll(',',''));
-      return read('outputCount')===read('inputValue')+read('outputValue');
+      const todayOutput=read('totalValue')-read('inputValue');
+      return read('summaryCount')===read('outputCount') &&
+       todayOutput>0 && read('summaryCount')>=todayOutput;
      }));
     }
    }

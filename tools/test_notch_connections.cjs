@@ -222,7 +222,7 @@ const assistant = (text,stamp=Date.now()) => append('.codex/sessions/a.jsonl',{t
   await choice('codex').check();
   await click('saveSetup');
   await modal.waitFor({state:'hidden'});
-  await p.waitForFunction(()=>document.getElementById('outputCount').textContent==='25');
+  await p.waitForFunction(()=>document.getElementById('outputCount').textContent==='15');
   assert.deepEqual((await activity()).sources.map(a=>a.id),['codex']);
   if(await loc('#dropdown').getAttribute('aria-hidden')==='true')await click('pet');
   await click('openHome');
@@ -260,7 +260,7 @@ const assistant = (text,stamp=Date.now()) => append('.codex/sessions/a.jsonl',{t
   const upgraded=await open('dark','zh-CN',800,600);
   assert.equal(await upgraded.evaluate(()=>window.todaConnectionsReady),true);
   assert(!await upgraded.locator('#connections').isVisible());
-  await upgraded.waitForFunction(()=>document.getElementById('outputCount').textContent==='25');
+  await upgraded.waitForFunction(()=>document.getElementById('outputCount').textContent==='15');
   await upgraded.locator('#pet').click();
   await upgraded.locator('#usageTab').click();
   await upgraded.locator('#openSettings').click();

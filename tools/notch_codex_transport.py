@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import stat
 import struct
 import subprocess
 import threading
@@ -33,10 +34,25 @@ def control_socket(home, env):
     root = location(env, "CODEX_HOME", home / ".codex", home)
     path = root / "app-server-control" / "app-server-control.sock"
     try:
-        if (hasattr(socket, "AF_UNIX") and path.is_socket() and not path.is_symlink()
-                and (not hasattr(os, "getuid") or path.stat().st_uid == os.getuid())):
+        if not hasattr(socket, "AF_UNIX") or not path.is_socket():
+            return None
+        if path.is_symlink():
+            # Codex shortens long AF_UNIX paths via a private temporary directory.
+            # Resolve the endpoint once. Never connect through a replaceable link.
+            uid = os.getuid()
+            if path.lstat().st_uid != uid or path.parent.is_symlink():
+                return None
+            target = path.resolve(strict=True)
+            for folder in (path.parent, target.parent):
+                info = folder.stat()
+                if info.st_uid != uid or info.st_mode & 0o077:
+                    return None
+            info = target.stat()
+            if stat.S_ISSOCK(info.st_mode) and info.st_uid == uid and not info.st_mode & 0o077:
+                return target
+        elif not hasattr(os, "getuid") or path.stat().st_uid == os.getuid():
             return path
-    except OSError:
+    except (OSError, RuntimeError, AttributeError):
         pass
     return None
 
@@ -132,7 +148,9 @@ class LocalSocket:
 
 
 class Stdio:
-    """Private CLI pipe. Used for queue access, never to resume a live desktop turn."""
+    """Private CLI pipe for queue access or an explicit follow-up to a finished turn."""
+    private_pipe = True
+
     def __init__(self, binary, home, env):
         child = {k:v for k,v in env.items() if not k.startswith(("TODA_", "PYTHON"))}
         child["PATH"] = str(binary.parent) + os.pathsep + child.get("PATH", os.defpath)

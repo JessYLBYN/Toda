@@ -82,7 +82,7 @@ body{background:#191b1a;overflow-x:hidden}
 }
 .bubble strong{font-weight:inherit;font-variant-numeric:tabular-nums}
 </style>
-<link rel="stylesheet" href="assets/notch/menu.css?v=milestones">
+<link rel="stylesheet" href="assets/notch/menu.css?v=task-alerts">
 <link rel="stylesheet" href="assets/notch/connections.css?v=agent-switch">
 <link rel="stylesheet" href="assets/notch/preferences.css?v=holiday-switch">
 <link rel="stylesheet" href="assets/notch/scroll-marks.css">
@@ -99,8 +99,8 @@ body{background:#191b1a;overflow-x:hidden}
 <div id="captainPeek" role="tooltip" hidden><img alt=""><div class="captain-tip"><div><b id="captainName" translate="no" hidden></b><strong></strong><time></time></div><span></span></div></div>
 <div class="island"><button id="pet" aria-label="任务菜单" aria-controls="dropdown" aria-expanded="false"></button>
 <div class="meter-region" id="meterRegion">
-<button class="meter" id="meter" aria-label="今日已记录的 Token" aria-describedby="usageBubble"></button>
-<p class="bubble" id="usageBubble" role="tooltip" hidden><span id="meterPeriod">今日已记录 Token</span>　<strong id="outputCount">—</strong></p>
+<button class="meter" id="meter" aria-label="近 24 小时输出 Token" aria-describedby="usageBubble"></button>
+<p class="bubble" id="usageBubble" role="tooltip" hidden><span id="meterPeriod">近 24 小时输出 Token</span>　<strong id="outputCount">—</strong></p>
 </div></div>
 <section class="drop" id="dropdown" aria-label="任务概览" aria-hidden="true" inert>
 <svg class="skin" aria-hidden="true"><path id="outline"/></svg>
@@ -121,9 +121,9 @@ body{background:#191b1a;overflow-x:hidden}
 </nav>
 <section class="menu-page" id="homePanel" aria-labelledby="openHome">
 <div class="menu-summary" id="menuSummary">
- <div><div class="summary-count" id="summaryCount">—</div><p id="summaryPeriod">今日已记录 Token</p></div>
- <div><strong id="inputValue">—</strong><p id="inputLabel">输入</p></div>
- <div><strong id="outputValue">—</strong><p id="outputLabel">输出</p></div>
+ <div><div class="summary-count" id="summaryCount">—</div><p id="summaryPeriod">近 24 小时输出 Token</p></div>
+ <div><strong id="inputValue">—</strong><p id="inputLabel">今日输入</p></div>
+ <div><strong id="totalValue">—</strong><p id="totalLabel">今日总量</p></div>
 </div>
 <div class="home-controls">
  <div role="tablist" id="homeTabs" aria-labelledby="openHome">
@@ -177,10 +177,22 @@ body{background:#191b1a;overflow-x:hidden}
  <div class="chat-thread">
  <header class="thread-header">
   <strong id="chatName" translate="no" dir="ltr"></strong>
-  <div class="thread-title"><span id="threadTask" dir="auto"></span><span id="compactStage" hidden></span></div>
+  <div class="thread-title">
+   <span id="threadTask" dir="auto"></span>
+   <button type="button" id="taskSwitcher" aria-haspopup="menu" aria-controls="taskTabs" aria-expanded="false" hidden>
+    <span dir="auto" translate="no"></span>
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   </button>
+   <span id="compactStage" hidden dir="auto"></span>
+   <div id="taskTabs" role="menu" hidden></div>
+  </div>
   <span id="threadState" hidden></span>
+  <div id="taskAlerts" hidden>
+   <div id="unreadTasks"></div>
+   <button type="button" id="moreUnreadTasks" aria-haspopup="menu" aria-controls="taskTabs" hidden></button>
+  </div>
  </header>
- <div class="thread-body">
+ <div class="thread-body" id="threadBody">
   <div class="messages" id="messages" role="log" aria-label="Agent messages"></div>
   <div id="taskProgress" hidden>
    <ol class="stage-list" aria-labelledby="threadTask"></ol>
@@ -322,13 +334,14 @@ body{background:#191b1a;overflow-x:hidden}
 <script src="assets/notch/placement.js?v=upright-sides"></script>
 <script src="assets/notch/preferences.js?v=agent-switch"></script>
 <script src="assets/notch/rail-frames.js"></script>
-<script src="assets/notch/captain-rail.js?v=recent-tasks"></script>
+<script src="assets/notch/captain-rail.js?v=idle-first"></script>
 <script src="assets/notch/chat-transport.js?v=codex-chat"></script>
 <script src="assets/notch/updates.js?v=2"></script>
-<script src="assets/notch/task-progress.js?v=milestones"></script>
+<script src="assets/notch/task-progress.js?v=confirmed-phases"></script>
 <script src="assets/notch/chat-choices.js?v=milestones"></script>
-<script src="assets/notch/private-threads.js?v=milestones"></script>
-<script src="assets/notch/menu.js?v=milestones"></script>
+<script src="assets/notch/task-tabs.js?v=task-alerts"></script>
+<script src="assets/notch/private-threads.js?v=idle-first"></script>
+<script src="assets/notch/menu.js?v=group-files"></script>
 <script>
 const el=id=>document.getElementById(id);
 function fitDesktop(){el('desktopScene').style.zoom=Math.min(innerWidth/1512,innerHeight/982)}
@@ -641,6 +654,7 @@ el('pet').onpointerenter=e=>{
 el('pet').onpointerleave=leaveUsage;
 meter.onblur=()=>{if(!el('meterRegion').matches(':hover'))hideUsage()};
 document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return;
  if(e.key==='Escape' && !e.defaultPrevented && el('languageMenu').hidden && !el('connections').open){
   if(el('dropdown').contains(document.activeElement)){
    const trigger=el('notch').dataset.dock&&el('captainRail').firstElementChild;

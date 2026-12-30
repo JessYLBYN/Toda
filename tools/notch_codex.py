@@ -11,7 +11,7 @@ from notch_questions import Followup, pick_values
 from notch_codex_transport import LocalSocket, control_socket
 from uuid import UUID, uuid4
 
-from notch_chat_store import ChatError, ChatStore, DEFAULT_DB, parse_message
+from notch_chat_store import ChatError, ChatStore, DEFAULT_DB, HISTORY, parse_message
 
 
 def attach(server, thread, captain, directory=None):
@@ -21,6 +21,7 @@ def attach(server, thread, captain, directory=None):
     folder = directory or DEFAULT_DB.parent / "codex"
     name = sha256((thread + "/" + captain).encode()).hexdigest()
     server.chat_store = ChatStore(folder / (name + ".sqlite3"))
+    server.chat_store.progress_feed = server.stages.dialogue
     bridge = server.codex_chat = CodexChat(thread, captain, server.chat_store)
     try:
         bridge.connect()
@@ -29,21 +30,24 @@ def attach(server, thread, captain, directory=None):
 
 
 def question_list(questions):
-    """Only ordinary structured selections. Never mirror secrets or permission RPCs."""
+    """Only ordinary questions. A question without options takes free text."""
     if not isinstance(questions, list) or not questions:
         return
     result = []
     for q in questions:
-        if not isinstance(q, dict) or q.get("isSecret") or not q.get("id") or not q.get("question"):
+        if (not isinstance(q, dict) or q.get("isSecret") or q.get("is_secret")
+                or not isinstance(q.get("id"), str) or not q["id"]
+                or not isinstance(q.get("question"), str) or not q["question"].strip()
+                or len(q["question"]) > 8000):
             return
-        if not isinstance(q.get("options"), list) or not q["options"]:
+        if q.get("options") is not None and not isinstance(q["options"], list):
             return
         options = []
-        for opt in q["options"]:
+        for opt in q.get("options") or []:
             if not isinstance(opt, dict) or not isinstance(opt.get("label"), str) or not opt["label"].strip():
                 return
             options.append(dict(label=opt["label"], description=opt.get("description") or ""))
-        result.append(dict(question=q["question"], options=options, other=q.get("isOther") is True))
+        result.append(dict(question=q["question"], options=options, other=not options or q.get("isOther") is True))
     if len({q["id"] for q in questions}) == len(questions):
         return result
 
@@ -60,7 +64,10 @@ def public_plan(rows):
         status = "inProgress" if row.get("status") == "in_progress" else row.get("status")
         if status not in order:
             return
-        steps.append((order.index(status), row["step"].strip()[:1000]))
+        # Never clip a plan inside an email, credential or code block before redaction.
+        if len(row["step"]) > 1000:
+            return
+        steps.append((order.index(status), row["step"].strip()))
     if sum(i == 1 for i, _ in steps) == 1:
         steps.sort(key=lambda pair: pair[0])
         return dict(step=1 + sum(i == 0 for i, _ in steps), steps=[s for _, s in steps])
@@ -76,7 +83,7 @@ class CodexChat:
         self.pending = {}
         self.followup = Followup(store, self.tag)
         self.calls = {}
-        self.echoes = deque(maxlen=32)
+        self.echoes = deque(maxlen=HISTORY)
         self.started = set()
         self.online = False
         self.turn = None
@@ -86,7 +93,7 @@ class CodexChat:
         self.task = dict(id=uuid4().hex, agentId="codex", captainId=captain, title="Codex",
                          status="Running", startedAt=int(time.time() * 1000), model="Codex")
 
-        self.activity = Activity(store, self.tag, self.task["id"])
+        self.activity = Activity(store, self.tag, self.task["id"],source="codex",session=thread)
 
     def initialize(self, transport):
         self.transport = transport
@@ -101,23 +108,25 @@ class CodexChat:
             raise ChatError(503, "codex_offline")
         try:
             self.initialize(LocalSocket(path))
-            if loaded_only:
-                # A different Codex client may own the active turn. Never
-                # restore a second copy from disk just to make it writable.
-                cursor = None
-                for _ in range(20):
-                    page = self.call("thread/loaded/list", dict(cursor=cursor, limit=100))
-                    if self.thread in page["data"]:
-                        break
-                    cursor = page.get("nextCursor")
-                    if not cursor:
-                        raise ChatError(409, "not_loaded")
-                else:
-                    raise ChatError(409, "not_loaded")
+            if loaded_only and not self.is_loaded():
+                raise ChatError(409, "not_loaded")
             self.resume()
         except Exception:
             self.close()
             raise
+
+    def is_loaded(self):
+        # A different client may own the active turn. Never infer ownership
+        # from a matching folder or a thread that merely exists on disk.
+        cursor = None
+        for _ in range(20):
+            page = self.call("thread/loaded/list", dict(cursor=cursor, limit=100))
+            if self.thread in page["data"]:
+                return True
+            cursor = page.get("nextCursor")
+            if not cursor:
+                break
+        return False
 
     def resume(self):
         # Do not fetch old turns, descriptions, previews or chat logs.
@@ -126,7 +135,7 @@ class CodexChat:
             raise ChatError(409, "wrong_thread")
         self.task["model"] = result.get("model") or "Codex"
         if result["thread"]["status"]["type"] == "active":
-            # Metadata only, for steering work already in progress.
+            # Metadata only, so a busy turn receives queued work instead of an interruption.
             page = self.call("thread/turns/list", dict(threadId=self.thread, limit=1,
                                                      sortDirection="desc", itemsView="notLoaded"))
             with self.lock:
@@ -233,6 +242,7 @@ class CodexChat:
             key = uuid4().hex
             entry = self.store.append(dict(author=self.tag, text=questions[0]["question"],
                                            requiresConfirmation=True), choice=dict(key=key, questions=questions))
+            self.activity.question(questions)
             self.pending[key] = dict(entry=entry, request=msg["id"], turnId=p["turnId"],
                                      ids=[q["id"] for q in p["questions"]], questions=questions)
         elif method == "item/started":
@@ -251,16 +261,22 @@ class CodexChat:
             if item["type"] == "userMessage":
                 self.followup.expire()
                 text = "\n".join(part["text"] for part in item["content"] if part["type"] == "text")
-                for cid, original in self.echoes:
+                for cid, original, entry in self.echoes:
                     if item.get("clientId") == cid or (not item.get("clientId") and text == original):
-                        self.echoes.remove((cid, original))
+                        self.echoes.remove((cid, original, entry))
+                        if entry:
+                            self.store.set_delivery(entry, "submitted")
+                            self.activity.observe("user", text, uid=cid)
                         return
+                self.activity.observe("user",text,uid=item["id"])
                 author = "You"
             elif item["type"] == "agentMessage":
                 text = item["text"]
                 final = item.get("phase") in (None, "final_answer")
                 if not (not self.pending and final and self.followup.offer(text)):
                     self.activity.reply(text, client_id="codex-"+item["id"], final=final)
+                else:
+                    self.activity.observe("assistant", text, "question")
                 return
             else:
                 return
@@ -290,7 +306,17 @@ class CodexChat:
             for qid, question, pick in zip(req["ids"], req["questions"], picks):
                 answers[qid] = dict(answers=pick_values(question, pick))
             self.write(dict(id=req["request"], result=dict(answers=answers)))
+            self.activity.observe("user", " · ".join(v for a in answers.values() for v in a["answers"]), "choice")
             req["selected"] = picks
+
+    def queue_message(self, message):
+        cid = message["clientId"]
+        result = self.call("thread/queue/add", dict(threadId=self.thread,
+            clientUserMessageId=cid, input=[dict(type="text", text=message["text"])]))
+        receipt = result.get("queuedSubmission") if isinstance(result, dict) else None
+        if (not isinstance(receipt, dict) or not receipt.get("id")
+                or receipt.get("clientUserMessageId") != cid):
+            raise ChatError(409, "codex_rejected")
 
     def send(self, data):
         message, _, digest = parse_message(data)
@@ -311,21 +337,27 @@ class CodexChat:
                 if self.pending:
                     raise ChatError(409, "choice_pending")
                 turn = self.turn
-                echo = (cid, message["text"])
+                echo = (cid, message["text"], None)
                 self.echoes.append(echo)
-            # Preserve the user's exact wording. Never retry a stale steer as a new turn.
-            params = dict(threadId=self.thread, clientUserMessageId=cid,
-                          input=[dict(type="text", text=message["text"])])
+            # Never fall back to steering, starting a second turn or another thread.
             try:
                 if turn:
-                    self.call("turn/steer", dict(params, expectedTurnId=turn))
+                    self.queue_message(message)
                 else:
-                    self.call("turn/start", params)
+                    self.call("turn/start", dict(threadId=self.thread, clientUserMessageId=cid,
+                              input=[dict(type="text", text=message["text"])]))
             except ChatError:
                 with self.lock:
                     if echo in self.echoes:
                         self.echoes.remove(echo)
                 raise
-            receipt = self.store.append(data)
+            with self.lock:
+                waiting = turn and echo in self.echoes
+                receipt = self.store.append(data, delivery="queued" if waiting else "submitted")
+                if waiting:
+                    self.echoes.remove(echo)
+                    self.echoes.append((cid, message["text"], receipt))
+            if not waiting:
+                self.activity.observe("user",message["text"],uid=cid)
             self.followup.sent(cid)
             return receipt

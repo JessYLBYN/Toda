@@ -47,6 +47,20 @@ class DailyUsageTest(unittest.TestCase):
         self.assertIsNone(data["days"][-1]["total"])
         self.assertEqual(data["days"][-1]["agents"], {})
 
+    def test_meter_rolls_by_elapsed_seconds_including_zero_output(self):
+        def entry(key, seconds, output):
+            return dict(type="token_usage_record",timestamp=self.now+seconds,
+                        payload=dict(response_id=key,usage=dict(input_tokens=70,output_tokens=output)))
+        self.lines(".codex/sessions/rolling.jsonl",entry("old",-86401,99),
+                   entry("edge",-86400,12),entry("today",0,0),entry("future",120,25))
+        data=self.read()
+        self.assertEqual(data["output24h"],12)
+        self.assertEqual(data["days"][-1]["total"],70)
+        self.assertEqual(self.collector.read(self.now+1)["output24h"],0)
+        self.assertEqual(self.collector.read(self.now+121)["output24h"],25)
+        self.assertIsNone(self.collector.read(self.now+86600)["output24h"])
+        self.assertIsNone(self.collector.read(self.now,enabled=[])["output24h"])
+
     def test_codex_dedup_midnight_and_context(self):
         def entry(key, when):
             return dict(type="token_usage_record", timestamp=datetime.fromtimestamp(when).astimezone().isoformat(),

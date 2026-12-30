@@ -45,7 +45,7 @@ Mac 版使用系统安装器，适用于 macOS 13 及以上的 Apple 芯片和 I
 
 靠近目标边时，浮条对应的一侧会亮起一条短线。松手后自动停靠并记住位置。拖到屏幕中间松手，或在拖动时按 Esc，可以取消。也可以在「设置 → 排列」里预览，离开排列页后生效。
 
-- 顶部和底部的黑色条内最多显示 5 个同尺寸的完整头像，超过 5 个用「+N」表示其余人数。头像在左，今日 Token 在右，空闲时只显示数字。顶部避开刘海或实时活动，底部距左边缘留一个头像位。
+- 顶部和底部的黑色条内最多显示 5 个同尺寸的完整头像，超过 5 个用「+N」表示其余人数。头像在左，近 24 小时输出 Token 在右，空闲时只显示数字。macOS 菜单栏隐藏时，顶部的 Toda 和点击热区也会隐藏。顶部避开刘海或实时活动，底部距左边缘留一个头像位。
 - 悬停数字看计数详情，悬停小队长看任务名称、执行时长、状态和模型。单击头像、数字或热区内的空白处，打开上次使用的页面。有刘海时，悬停刘海中间也能展开。
 - 左右侧的小队长以 64 × 64 的尺寸正向排列，露出半张脸，头像之间能看到桌面。悬停头像可放大并查看任务详情，悬停下方独立的黑色凸起可打开面板。所有任务完成后，凸起回到所选侧边的中央。
 - 开启系统的「减少动态效果」后，松手直接停靠。
@@ -77,6 +77,19 @@ python3 tools/notch_usage.py
 python3 -B -m unittest discover -s tools -p 'test_*.py'
 node tools/test_notch_updates.cjs
 node tools/test_panel_docking.cjs
+```
+
+从新检出的源码运行皮肤、多任务聊天和进度预览测试前，先在 macOS 上生成对应的离线页面。Furfur 使用 `--offline` 只生成预览，保留原动画素材。
+
+```sh
+node tools/build_furfur_motion.cjs --offline
+node tools/build_toda_desktop.cjs --task-tabs
+node tools/build_toda_desktop.cjs --review
+node tools/build_toda_desktop.cjs --project
+node tools/test_furfur_motion.cjs
+node tools/test_task_tabs.cjs
+node tools/test_branch_preview.cjs
+node tools/test_project_preview.cjs
 ```
 
 界面测试需要 Chrome 和 playwright-core。早期美术制作脚本会修改本地素材，运行前请保留备份。`apply_tattoo_free_sheet.py` 与 `apply_new_tattoo_sheet.py` 接收一个 PNG 原图路径作为参数。

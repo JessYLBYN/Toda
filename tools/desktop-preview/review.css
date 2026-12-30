@@ -1,0 +1,13 @@
+#dropdown {max-height:calc(100dvh - 148px)}
+#reviewScenes {
+ position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:min(588px,calc(100% - 100px));
+ width:min(540px,96vw);padding:9px;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;
+ color:#fff;background:#111522ab;-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);
+ border-radius:22px;box-shadow:inset 0 1px 1px #fff4,0 6px 28px #10122030;
+}
+#reviewScenes button {cursor:pointer;background:none;border:none;border-radius:15px;color:#fff;padding:7px 0;font:inherit}
+#reviewScenes button:hover {background:#ffffff20}
+#reviewScenes button[aria-pressed=true] {background:#fffffff0;color:#17171c;font-weight:600}
+#reviewScenes p {grid-column:1/-1;margin:6px 8px 3px;text-align:center;font-size:12px;text-wrap:balance}
+@media(max-width:490px){#reviewScenes button {font-size:11px}}
+@media(max-height:560px){#dropdown {max-height:calc(100dvh - 85px)}#reviewScenes {top:auto;bottom:3px;padding:4px}#reviewScenes p{display:none}}

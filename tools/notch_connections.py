@@ -14,11 +14,15 @@ from pathlib import Path
 from notch_usage_paths import cline_roots, data_dir, location
 from notch_usage_sources import SOURCES
 from notch_providers import PROVIDERS, credential_for, model_for
+from notch_supabase import Supabase, settings
 
 # The personal Doubao integration is paused. Never infer access from discovery.
 AGENTS = {key: value for key, value in SOURCES.items() if key != "doubao" and key not in PROVIDERS}
 SESSION_ONLY = {"qwen-code": "Qwen Code", "kimi-cli": "Kimi CLI", "grok-cli": "Grok CLI"}
 PERMISSIONS = {"usage": set(AGENTS) | set(PROVIDERS), "progress": set(AGENTS) | set(SESSION_ONLY)}
+# Only exact, attached routes may supply conversation evidence. Usage/API sources never do.
+DIALOGUE = {"codex", "claude", "cursor", "antigravity", "grok-cli", "qwen-code",
+            "kimi-cli", "opencode", "cline"}
 COMMANDS = {
     "qwen-code": ("qwen",), "kimi-cli": ("kimi",), "grok-cli": ("grok",),
     "codex": ("codex",), "claude": ("claude",), "workbuddy": ("workbuddy",),
@@ -124,6 +128,8 @@ class Connections:
         self.env = os.environ if env is None else env
         self.platform = platform or sys.platform
         self.path = data_dir(self.home, self.env, self.platform) / "connections.json"
+        cloud = settings(self.path.parent,self.env)
+        self.memory = Supabase(self.path.parent,cloud) if cloud else None
         self.version = version
         # Only the server chooses a route. Other providers' credentials never imply fallback.
         self.summary_provider = (summary_provider if summary_provider in PROVIDERS
@@ -151,6 +157,17 @@ class Connections:
                         since={}, language="en")
         # A valid selection (including an empty one) completes onboarding for
         # this local profile. New capabilities remain off until selected.
+        grants = data.get("dialogueGrants")
+        starts = data.get("dialogueSince")
+        # A previous grant for local memory never authorizes cloud persistence or another project.
+        if (not self.memory or data.get("memoryProject")!=self.memory.project
+                or not isinstance(grants, dict) or not isinstance(starts, dict) or starts.keys()!=grants.keys()
+                or not all(k in DIALOGUE and k in data["progress"] and type(starts[k]) is int
+                           and starts[k]>=data["since"][k] and starts[k]>0
+                           and isinstance(v, str) and re.fullmatch("[0-9a-f]{32}", v)
+                           for k,v in grants.items())):
+            data.pop("dialogueGrants", None)
+            data.pop("dialogueSince", None)
         data["mode"] = "settings"
         return data
 
@@ -176,6 +193,10 @@ class Connections:
             installed = command_path(key,self.home,self.env,self.platform) is not None
             if installed or key in state["progress"]:
                 agents.append(dict(id=key,name=name,detection="cli" if installed else "missing",sessionOnly=True))
+        if self.summary_provider and self.memory:
+            result["dialogueAgents"] = sorted(DIALOGUE)
+            result["dialogueSources"] = (sorted(state.get("dialogueGrants", {}))
+                                         if state.get("planSharing")==self.summary_provider else [])
         return dict(result, version=self.version, agents=agents, remotePlans=bool(self.summary_provider),
                     providers=[dict(id=k, name=p.name) for k,p in PROVIDERS.items()])
 
@@ -184,6 +205,7 @@ class Connections:
             request = {k:v for k,v in request.items() if k != "chat"}
         if isinstance(request, dict):
             request = {"codexTasks": False, "codexChat": False, **request}
+        dialogue = request.pop("dialogueSources", []) if isinstance(request,dict) else []
         fields = {"revision", "version", "language", "codexTasks", "codexChat", *PERMISSIONS}
         if (not isinstance(request, dict) or set(request) != fields
                 or type(request["codexTasks"]) is not bool or type(request["codexChat"]) is not bool
@@ -206,6 +228,19 @@ class Connections:
                     if not valid_selection(summary_sources) or not set(summary_sources) <= since.keys():
                         raise ValueError()
                     payload["summarySources"] = summary_sources
+            if not valid_selection(dialogue) or not set(dialogue) <= DIALOGUE:
+                raise ValueError()
+            if dialogue:
+                sources = set(payload.get("summarySources", since))
+                if (not self.memory or not self.summary_provider or not set(dialogue) <= sources.intersection(since)
+                        or ("codex" in dialogue and not request["codexChat"])):
+                    raise ValueError()
+                previous = (old.get("dialogueGrants", {}) if old.get("planSharing")==self.summary_provider else {})
+                # Separate grant epoch: re-enabling access must never replay old dialogue.
+                payload["memoryProject"] = self.memory.project
+                payload["dialogueGrants"] = {k: previous.get(k) or uuid.uuid4().hex for k in dialogue}
+                payload["dialogueSince"] = {k: old.get("dialogueSince",{}).get(k,now)
+                                            if k in previous else now for k in dialogue}
             self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
             fd, path = tempfile.mkstemp(dir=self.path.parent, prefix=".connections-")
             try:

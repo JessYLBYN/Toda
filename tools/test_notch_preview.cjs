@@ -46,11 +46,11 @@ const {pathToFileURL} = require('node:url');
    }));
    check('plus is 3px smaller', await page.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#meter .digit')).fontSize)-parseFloat(getComputedStyle(document.querySelector('#meter .meter-plus')).fontSize)===3));
    check('flips only changed digits',await page.evaluate(()=>{
-    renderUsage({total:900},false);
-    renderUsage({total:900},true);
+    renderUsage({total:1200},900,false);
+    renderUsage({total:1200},900,true);
     const changed=()=>Array.from(document.querySelectorAll('#meter .digit'),(d,i)=>d.children.length>2?i:null).filter(i=>i!==null);
     if(changed().length)return false;
-    renderUsage({total:901},true);
+    renderUsage({total:1200},901,true);
     return String(changed())==='7';
    }));
    await page.waitForFunction(()=>document.querySelectorAll('#meter .digit .half').length===16);
@@ -135,7 +135,7 @@ const {pathToFileURL} = require('node:url');
    for(const count of [0,16]){
     await page.evaluate(count=>{
      const [sample]=notchCaptains.demo();
-     const detail=Array.from({length:count},(_,i)=>({...sample,id:'check-'+i}));
+     const detail=Array.from({length:count},(_,i)=>({...sample,id:'check-'+i,captainId:notchCaptains.roster[i].id}));
      window.dispatchEvent(new CustomEvent('notch:tasks',{detail}));
     },count);
     assert.deepEqual(await layout(),frame,'task count must not resize the menu');
@@ -146,7 +146,7 @@ const {pathToFileURL} = require('node:url');
      check('last task reachable inside list',await inside('.running-task:last-child','#runningTasks'));
     }
    }
-   await page.evaluate(()=>renderUsage({total:1234567890}));
+   await page.evaluate(()=>renderUsage({total:42},1234567890));
    check('top bar stays aligned with a longer token counter',await aligned());
    await page.keyboard.press('Escape');
    check('contents stay hidden during collapse',!(await shows('#meter')) && !(await shows('.captain-more')));

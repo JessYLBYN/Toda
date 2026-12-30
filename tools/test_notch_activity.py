@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from notch_activity import Activity, project_messages, question
+from notch_chat import task_updates
 from notch_chat_store import ChatError, ChatStore
 from notch_questions import Followup, listed_question
 
@@ -15,6 +16,20 @@ class ActivityTests(TestCase):
         self.store = ChatStore(Path(folder.name) / "test.db")
         self.tag = "Captain-1"
         self.activity = Activity(self.store, self.tag, "task-one")
+
+    def test_shared_captain_updates_keep_task_ids_from_snapshot_only(self):
+        first, second = ("one", "01-curious"), ("two", "01-curious")
+        tasks = {first: dict(status="Running"), second: dict(status="Waiting",
+                 requiresConfirmation=True, confirmationText="Continue?")}
+        for msg in task_updates({}, tasks, False):
+            self.store.append(msg, task_id=msg["taskId"])
+        for msg in task_updates(tasks, {first: tasks[first]}, False):
+            self.store.append(msg, task_id=msg["taskId"])
+        self.store.append(dict(author=self.tag, text="Unscoped", taskId="two"))
+        packet = self.store.read(0)
+        project_messages(packet, locale="zh-Hans")
+        self.assertEqual([(m.get("taskId"),m["text"]) for m in packet["messages"]], [
+            ("one","Running"), ("two","Continue?"), ("two","Ended"), (None,"Unscoped")])
 
     def test_projection_keeps_user_and_question_only(self):
         self.store.append(dict(author="You", threadId=self.tag, text="修复登录"))

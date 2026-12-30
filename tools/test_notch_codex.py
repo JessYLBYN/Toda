@@ -74,6 +74,17 @@ class TakeoverTest(unittest.TestCase):
         self.chat.write.assert_called_once_with(dict(id=42,result=dict(answers={
             "color":{"answers":["海洋蓝"]}, "shape":{"answers":["圆角梯形"]}})))
 
+    def test_live_free_text_request(self):
+        answer = self.ask(dict(id="scope", question="请说明范围"))
+        message, = self.db.read(0)["messages"]
+        self.assertTrue(message["requiresConfirmation"])
+        self.assertTrue(message["choice"]["questions"][0]["other"])
+        with self.assertRaises(ChatError):
+            self.chat.answer(answer)
+        self.chat.answer(dict(answer, selected=["仅测试本地环境"]))
+        self.chat.write.assert_called_once_with(dict(id=42, result=dict(answers={
+            "scope":{"answers":["仅测试本地环境"]}})))
+
     def test_rejection_of_secret_or_unrelated_requests(self):
         self.event("item/tool/requestUserInput", questions=[dict(self.color, isSecret=True)])
         self.event("item/commandExecution/requestApproval", questions=[self.color])
@@ -90,9 +101,29 @@ class TakeoverTest(unittest.TestCase):
             self.chat.answer(answer)
         self.chat.write.assert_not_called()
 
-    def test_steer_exact_thread_and_no_duplicate_on_echo_or_retry(self):
+    def test_idle_starts_turn_in_bound_thread(self):
+        entry = self.chat.send(self.user)
+        self.assertEqual(self.db.delivery(entry), "submitted")
+        self.chat.call.assert_called_once_with("turn/start",dict(
+            threadId="test-thread",clientUserMessageId="m1",input=[dict(type="text",text="下一步")]))
+
+    def test_bad_queue_receipt_does_not_steer_or_pretend_to_send(self):
         self.event("turn/started", turn=dict(id="live"))
+        self.chat.call.return_value=dict(queuedSubmission=dict(id="queued",clientUserMessageId="wrong"))
+        with self.assertRaisesRegex(ChatError,"codex_rejected"):
+            self.chat.send(self.user)
+        self.assertFalse(self.db.read(0)["messages"])
+        self.assertEqual(self.chat.call.call_count,1)
+        self.assertEqual(self.chat.call.call_args[0][0],"thread/queue/add")
+
+    def test_queue_exact_thread_and_no_duplicate_on_echo_or_retry(self):
+        self.event("turn/started", turn=dict(id="live"))
+        self.chat.call.return_value=dict(queuedSubmission=dict(id="queued",clientUserMessageId="m1"))
         receipt=self.chat.send(self.user)
+        self.assertEqual(self.db.delivery(receipt),"queued")
+        self.assertEqual(self.chat.send(self.user),receipt)
+        self.event("turn/completed",turn=dict(id="live"))
+        self.event("turn/started",turn=dict(id="turn-a"))
         item=dict(type="userMessage",id="reply",clientId="m1",content=[dict(type="text",text="下一步")])
         self.event("item/started",item=item)
         self.event("item/completed",item=item)
@@ -102,8 +133,10 @@ class TakeoverTest(unittest.TestCase):
             with self.assertRaises(ChatError):
                 self.chat.send(bad)
         self.assertEqual(len(self.db.read(0)["messages"]),1)
-        self.chat.call.assert_called_once_with("turn/steer",dict(
-            threadId="test-thread",clientUserMessageId="m1",expectedTurnId="live",
+        self.assertEqual(self.db.delivery(receipt),"submitted")
+        self.assertNotIn("delivery",self.db.read(0)["messages"][0])
+        self.chat.call.assert_called_once_with("thread/queue/add",dict(
+            threadId="test-thread",clientUserMessageId="m1",
             input=[dict(type="text",text="下一步")]))
 
 

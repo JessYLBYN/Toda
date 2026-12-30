@@ -5,6 +5,56 @@ window.TodaTaskProgress = function ({captains,prefs}) {
  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
  let current,planKey,layoutKey,returnTimer,hoverTimer,pointed,returning=false;
 
+ // Compact speech and hover text. Node titles and explanations still come from the agent.
+ const reviewCopy={
+  en:'Review origin|Reviewing|Awaiting confirmation|Rechecking|Main task paused|Needs review|Verified|Review result',
+  'zh-Hans':'补查起点|补查中|等待确认|复核中|主线暂停|待复核|已复核|补查结论',
+  'zh-Hant':'補查起點|補查中|等待確認|複核中|主線暫停|待複核|已複核|補查結論',
+  ja:'見直しの起点|調査中|確認待ち|再確認中|本作業を一時停止|要再確認|確認済み|見直しの結果',
+  ko:'검토 시작점|검토 중|확인 대기|재확인 중|주 작업 일시 중지|재확인 필요|확인 완료|검토 결과',
+  fr:'Point de départ|Vérification|Confirmation requise|Nouvelle vérification|Tâche en pause|À vérifier|Vérifié|Résultat',
+  de:'Ausgangspunkt|Prüfung läuft|Bestätigung ausstehend|Erneute Prüfung|Hauptaufgabe pausiert|Zu prüfen|Geprüft|Prüfergebnis',
+  es:'Origen de revisión|Revisando|Esperando confirmación|Verificando|Tarea principal en pausa|Por verificar|Verificado|Resultado',
+  'pt-BR':'Início da revisão|Revisando|Aguardando confirmação|Verificando|Tarefa principal pausada|A verificar|Verificado|Resultado',
+  it:'Inizio revisione|Revisione|In attesa di conferma|Nuova verifica|Attività in pausa|Da verificare|Verificato|Esito',
+  nl:'Start van controle|Controleren|Wacht op bevestiging|Opnieuw controleren|Hoofdtaak gepauzeerd|Te controleren|Gecontroleerd|Resultaat',
+  ru:'Начало проверки|Проверка|Ожидание подтверждения|Перепроверка|Основная задача на паузе|Нужно проверить|Проверено|Итог проверки',
+  uk:'Початок перевірки|Перевірка|Очікування підтвердження|Повторна перевірка|Основне завдання на паузі|Потребує перевірки|Перевірено|Результат',
+  pl:'Początek kontroli|Sprawdzanie|Oczekiwanie na potwierdzenie|Ponowna kontrola|Zadanie wstrzymane|Do sprawdzenia|Sprawdzono|Wynik',
+  tr:'İnceleme başlangıcı|İnceleniyor|Onay bekliyor|Yeniden kontrol ediliyor|Ana görev duraklatıldı|Kontrol gerekli|Doğrulandı|Sonuç',
+  ar:'بداية المراجعة|جارٍ التدقيق|بانتظار التأكيد|جارٍ التحقق مجددًا|المهمة الرئيسية متوقفة مؤقتًا|بحاجة إلى مراجعة|تم التحقق|نتيجة المراجعة',
+  he:'תחילת הבדיקה|בבדיקה|ממתין לאישור|בדיקה חוזרת|המשימה הראשית מושהית|נדרשת בדיקה|אומת|תוצאת הבדיקה',
+  fa:'آغاز بازبینی|در حال بررسی|در انتظار تأیید|بررسی دوباره|کار اصلی متوقف است|نیاز به بررسی|تأیید شد|نتیجه بازبینی',
+  hi:'समीक्षा आरंभ|समीक्षा जारी|पुष्टि की प्रतीक्षा|फिर से जाँच|मुख्य कार्य रुका है|जाँच बाकी|जाँच पूरी|समीक्षा परिणाम',
+  bn:'পর্যালোচনার শুরু|পর্যালোচনা চলছে|নিশ্চিতকরণের অপেক্ষা|পুনরায় যাচাই|মূল কাজ স্থগিত|যাচাই বাকি|যাচাই হয়েছে|ফলাফল',
+  id:'Awal tinjauan|Meninjau|Menunggu konfirmasi|Memeriksa ulang|Tugas utama dijeda|Perlu diperiksa|Terverifikasi|Hasil tinjauan',
+  vi:'Điểm bắt đầu|Đang rà soát|Chờ xác nhận|Đang kiểm tra lại|Tạm dừng việc chính|Cần kiểm tra|Đã xác minh|Kết quả',
+  th:'จุดเริ่มตรวจสอบ|กำลังตรวจสอบ|รอยืนยัน|กำลังตรวจซ้ำ|พักงานหลัก|รอตรวจสอบ|ตรวจแล้ว|ผลการตรวจสอบ',
+  ms:'Mula semakan|Menyemak|Menunggu pengesahan|Menyemak semula|Tugas utama dijeda|Perlu disemak|Disahkan|Hasil semakan',
+  fil:'Simula ng pagsusuri|Sinusuri|Naghihintay ng kumpirmasyon|Muling sinusuri|Nakahinto ang pangunahing gawain|Susuriin|Nasuri na|Resulta',
+  sv:'Startpunkt|Granskar|Väntar på bekräftelse|Kontrollerar igen|Huvuduppgiften pausad|Ska granskas|Verifierad|Resultat',
+  da:'Startpunkt|Gennemgår|Afventer bekræftelse|Kontrollerer igen|Hovedopgave sat på pause|Skal kontrolleres|Bekræftet|Resultat',
+  nb:'Startpunkt|Gjennomgang|Venter på bekreftelse|Sjekker igjen|Hovedoppgave satt på pause|Må sjekkes|Bekreftet|Resultat',
+  fi:'Tarkistuksen alku|Tarkistus|Odottaa vahvistusta|Uusi tarkistus|Päätehtävä tauolla|Tarkistettava|Vahvistettu|Tulos',
+  cs:'Začátek kontroly|Kontrola|Čeká na potvrzení|Opakovaná kontrola|Hlavní úkol pozastaven|Ke kontrole|Ověřeno|Výsledek',
+  el:'Αρχή ελέγχου|Έλεγχος|Αναμονή επιβεβαίωσης|Επανέλεγχος|Κύρια εργασία σε παύση|Για έλεγχο|Επαληθεύτηκε|Αποτέλεσμα',
+  ro:'Începutul verificării|Se verifică|Se așteaptă confirmarea|Se reverifică|Sarcină principală întreruptă|De verificat|Verificat|Rezultat',
+  hu:'Ellenőrzés kezdete|Ellenőrzés|Megerősítésre vár|Újraellenőrzés|Fő feladat szünetel|Ellenőrizendő|Ellenőrizve|Eredmény'
+ };
+ const phaseCopy={
+  en:'Stage|Subtask|Subtask result','zh-Hans':'阶段|支线|支线结论','zh-Hant':'階段|支線|支線結論',
+  ja:'段階|サブタスク|サブタスクの結果',ko:'단계|하위 작업|하위 작업 결과',fr:'Étape|Sous-tâche|Résultat de la sous-tâche',
+  de:'Phase|Teilaufgabe|Teilergebnis',es:'Etapa|Subtarea|Resultado de la subtarea','pt-BR':'Etapa|Subtarefa|Resultado da subtarefa',
+  it:'Fase|Sottoattività|Risultato parziale',nl:'Fase|Deeltaak|Deelresultaat',ru:'Этап|Подзадача|Итог подзадачи',
+  uk:'Етап|Підзавдання|Результат підзавдання',pl:'Etap|Podzadanie|Wynik podzadania',tr:'Aşama|Alt görev|Alt görev sonucu',
+  ar:'المرحلة|مهمة فرعية|نتيجة المهمة الفرعية',he:'שלב|משימת משנה|תוצאת משימת המשנה',fa:'مرحله|زیرکار|نتیجهٔ زیرکار',
+  hi:'चरण|उपकार्य|उपकार्य का परिणाम',bn:'ধাপ|উপকাজ|উপকাজের ফলাফল',id:'Tahap|Subtugas|Hasil subtugas',
+  vi:'Giai đoạn|Việc phụ|Kết quả việc phụ',th:'ขั้นตอน|งานย่อย|ผลงานย่อย',ms:'Fasa|Subtugas|Hasil subtugas',
+  fil:'Yugto|Subtask|Resulta ng subtask',sv:'Fas|Deluppgift|Delresultat',da:'Fase|Delopgave|Delresultat',
+  nb:'Fase|Deloppgave|Delresultat',fi:'Vaihe|Alitehtävä|Alitehtävän tulos',cs:'Fáze|Dílčí úkol|Výsledek dílčího úkolu',
+  el:'Στάδιο|Υποεργασία|Αποτέλεσμα υποεργασίας',ro:'Etapă|Subactivitate|Rezultat parțial',hu:'Szakasz|Részfeladat|Részeredmény'
+ };
+ let reviewWords,phaseWords;
  function dismiss(){
   clearTimeout(hoverTimer);
   pointed?.removeAttribute('aria-describedby');
@@ -20,9 +70,21 @@ window.TodaTaskProgress = function ({captains,prefs}) {
   title.textContent=item.getAttribute('aria-label');
   body.textContent=item.dataset.detail||title.textContent;
   const name=item.querySelector('.stage-name');
-  const abbreviated=!name.clientWidth||name.scrollWidth>name.clientWidth;
+  const abbreviated=!name.clientWidth||name.scrollWidth>name.clientWidth||name.scrollHeight>name.clientHeight;
   tip.replaceChildren(body);
   if(abbreviated&&title.textContent!==body.textContent)tip.prepend(title);
+  const note=item.dataset.reviewNote,result=item.dataset.reviewResult;
+  if(note||result){
+   const status=document.createElement('small');
+   status.dir='auto';
+   status.textContent=result?(item.hasAttribute('data-task-result')?phaseWords[2]:reviewWords[7]):note;
+   if(result){
+    const summary=document.createElement('span');
+    summary.textContent=result;
+    summary.dir='auto';
+    tip.append(status,summary);
+   }else tip.prepend(status);
+  }
   tip.hidden=false;
   item.setAttribute('aria-describedby',tip.id);
   // The bubble is a sibling of the clipped list so the edge mask never fades it.
@@ -95,7 +157,46 @@ window.TodaTaskProgress = function ({captains,prefs}) {
  });
  new ResizeObserver(()=>recenter()).observe(list);
 
- function updateText(item,{label,detail}){
+ // Keep the primary track straight. The second track forks at the actual
+ // historical step even if several unrelated milestones lie between the two.
+ function drawBranch({anchor,returnStep,kind}){
+  const local=kind==='task';
+  const origin=list.children[anchor-1],span=local?[...list.children].indexOf(current)+1-anchor:returnStep-anchor;
+  const height=span*52,svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.classList.add('review-path');
+  svg.setAttribute('viewBox','0 0 49 '+height);
+  svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('aria-hidden','true');
+  svg.style.height=(span*100)+'%';
+  function line(d){
+   const path=document.createElementNS(svg.namespaceURI,'path');
+   path.setAttribute('d',d);
+   svg.append(path);
+  }
+  line('M34.5 0 C34.5 20 15.5 12 15.5 36 V'+(local?height:height-52));
+  origin.prepend(svg);
+  if(local)return;
+  line('M15.5 '+(height-52)+' V'+(height-36)+' C15.5 '+(height-12)+' 34.5 '+(height-20)+' 34.5 '+height);
+  for(let i=anchor;i<returnStep-1;i++)list.children[i].setAttribute('data-along-review','');
+ }
+ function updateText(item,{label,detail,review,reviewOrigin,reviewState,reviewResult,taskResult},branch){
+  const status=reviewOrigin?0:({paused:4,pending:5,reviewed:6})[reviewState];
+  let note=reviewWords[status];
+  if(reviewOrigin&&branch?.kind==='task')note=phaseWords[0];
+  if(review&&branch?.kind==='task')note=phaseWords[1];
+  if(review&&branch&&item.hasAttribute('aria-current'))note=branch.title+' · '+branch.route;
+  if(note)item.dataset.reviewNote=note;
+  else delete item.dataset.reviewNote;
+  const result=reviewResult||taskResult;
+  item.toggleAttribute('data-task-result',!!taskResult&&!reviewResult);
+  if(!note&&typeof result==='string'&&result)item.dataset.reviewResult=result;
+  else delete item.dataset.reviewResult;
+  if(note||result)item.setAttribute('aria-description',note||(reviewResult?reviewWords[7]:phaseWords[2])+' · '+result);
+  else item.removeAttribute('aria-description');
+  item.toggleAttribute('data-review',!!review);
+  item.toggleAttribute('data-review-origin',!!reviewOrigin);
+  if(reviewState)item.dataset.reviewState=reviewState;
+  else delete item.dataset.reviewState;
   item.dataset.detail=typeof detail==='string'?detail.trim():'';
   item.setAttribute('aria-label',label);
   item.querySelector('.stage-name').textContent=label;
@@ -154,18 +255,37 @@ window.TodaTaskProgress = function ({captains,prefs}) {
   return {id:scope,progress:{stages:stages.slice(-16),step:Math.min(16,stages.length)}};
  }
  function render(person){
-  const task=person.task?.progress?.stages?.length?person.task:observed(person);
-  const {stages,step}=task?.progress||{};
+  const task=person.task?.progressHidden?null:person.task?.progress?.stages?.length?person.task:observed(person);
+  const {stages,step,main}=task?.progress||{};
   const valid=Array.isArray(stages)&&Number.isInteger(step)&&step>=1&&step<=stages.length&&
    stages.every(s=>typeof s?.label==='string'&&s.label.trim());
-  const layout=valid?JSON.stringify([prefs.state.skin,person.id,person.art,task.id,task.startedAt,step,stages.length]):null;
-  const key=valid?JSON.stringify([layout,stages]):null;
+  const locale=window.TodaI18n.locale,review=task?.progress?.branch;
+  reviewWords=(reviewCopy[locale]||reviewCopy.en).split('|');
+  phaseWords=(phaseCopy[locale]||phaseCopy.en).split('|');
+  let branch=null;
+  const local=review?.kind==='task';
+  if(valid&&review&&Number.isInteger(review.anchor)&&review.anchor>0&&review.anchor<step&&
+     review.returnStep===(local?review.anchor:step+1)&&stages[review.anchor-1].reviewOrigin&&
+     stages[step-1].review&&stages[review.returnStep-1]?.reviewState==='paused'){
+   const pending=stages.filter(s=>s.reviewState==='pending').length;
+   const checked=stages.filter(s=>s.reviewState==='reviewed').length;
+   const title=review.phase==='waiting'?reviewWords[2]:review.phase==='rework'?
+    (checked?reviewWords[6]:reviewWords[3])+' '+checked+'/'+(checked+pending):local?phaseWords[1]:reviewWords[1];
+   const route=local?stages[review.anchor-1].label:stages[review.anchor-1].label+' → '+stages[step].label;
+   branch={...review,title,route};
+  }
+  const layout=valid?JSON.stringify([prefs.state.skin,person.id,person.art,task.id,task.startedAt,step,stages.length,branch?.anchor,branch?.kind,main]):null;
+  const key=valid?JSON.stringify([layout,stages,locale,branch?.phase]):null;
   if(planKey===key)return;
   planKey=key;
-  compact.textContent=valid?step+'/'+stages.length+' · '+stages[step-1].label:'';
+  // Keep the main stage visible during a detour. Row counts can change as the plan evolves.
+  compact.toggleAttribute('data-main',valid&&!!main);
+  compact.textContent=valid?stages[(branch?.returnStep||step)-1].label:'';
+  if(branch)rail.dataset.branch=branch.phase;
+  else delete rail.dataset.branch;
   // Late summaries should preserve focus and the reader's three-second scroll timer.
   if(valid&&layout===layoutKey){
-   stages.forEach((stage,i)=>updateText(list.children[i],stage));
+   stages.forEach((stage,i)=>updateText(list.children[i],stage,branch));
    if(pointed)explain(pointed);
    return;
   }
@@ -185,7 +305,7 @@ window.TodaTaskProgress = function ({captains,prefs}) {
    const item=document.createElement('li'),marker=document.createElement('span');
    const title=document.createElement('span');
    item.tabIndex=i+1===step?0:-1;
-   item.dataset.phase=i+1<step?'done':i+1===step?'current':'next';
+   item.dataset.phase=local&&stage.reviewState==='paused'?'paused':i+1<step?'done':i+1===step?'current':'next';
    title.className='stage-name';title.dir='auto';
    marker.className='stage-marker';marker.setAttribute('aria-hidden','true');
    if(i+1===step){
@@ -194,10 +314,11 @@ window.TodaTaskProgress = function ({captains,prefs}) {
     marker.append(captains.avatar(null,28,person));
    }
    item.append(title,marker);
-   updateText(item,stage);
+   updateText(item,stage,branch);
    items.append(item);
   }
   list.append(items);
+  if(branch)drawBranch(branch);
   recenter();
  }
  return {render,recenter};

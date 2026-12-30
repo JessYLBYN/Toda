@@ -3,7 +3,7 @@ const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
-const {mkdtempSync, readFileSync, rmSync} = require('node:fs');
+const {appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync} = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {createInterface} = require('node:readline');
@@ -17,7 +17,9 @@ sys.path.insert(0, "tools")
 from pathlib import Path
 import notch_usage as preview
 cfg = preview.Connections(Path(sys.argv[1]).parent, env={})
-cfg.save(dict(revision=cfg.read()['revision'],version=cfg.version,usage=[],progress=[],language='zh'))
+codex = Path(sys.argv[1]).name == 'codex.sqlite3'
+cfg.save(dict(revision=cfg.read()['revision'],version=cfg.version,usage=[],progress=[],language='zh',
+              codexTasks=codex, codexChat=codex))
 class Quiet(preview.Preview):
     def log_message(self, *args): pass
 cfg.env['TODA_RELEASE_REPOSITORY']=''
@@ -214,6 +216,53 @@ async function verifyDownload(page, name, content) {
   await a.close();await b.close();await stop();
   await start('private.sqlite3');
   await require('./test_notch_mentions.cjs')({browser,base,api,post,inbox});
+  await stop();
+  const sessions=path.join(tmp,'.codex','sessions');
+  mkdirSync(sessions,{recursive:true});
+  const log=path.join(sessions,'rollout-aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa.jsonl');
+  const emit=(payload,type='response_item')=>appendFileSync(log,JSON.stringify({timestamp:Date.now(),type,payload})+'\n');
+  emit({type:'task_started'},'event_msg');
+  await start('codex.sqlite3');
+  const page=await browser.newPage({locale:'zh-CN',reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  const alerts=[];
+  await page.route('**/chat/notify',route=>{
+   alerts.push(route.request().postDataJSON().id);
+   return route.fulfill({json:{status:'delivered'}});
+  });
+  const connected=page.waitForResponse(r=>r.url().includes('/chat/inbox?'));
+  await page.goto(base+'/notch-preview.html');
+  const initial=await (await connected).json();
+  const [tag]=Object.keys(initial.agentRoutes);
+  assert(tag);
+  const request='request_user_input_async';
+  const askUser=id=>emit({type:'function_call',name:request,call_id:id,
+    arguments:JSON.stringify({questions:[{title:'请补充测试范围'}]})});
+  const notified=page.waitForResponse(r=>r.url().endsWith('/chat/notify'));
+  askUser('first');
+  await notified;
+  await page.locator('#pet').click();
+  const face=page.locator('[data-thread="'+tag+'"]');
+  const unread=face.locator('.unread-count:visible');
+  await unread.waitFor();
+  assert.equal(await unread.textContent(),'1');
+  const reply=JSON.stringify([{questionItemId:JSON.stringify([request,'first',0]),answer:'LOCAL_ONLY'}]);
+  emit({type:'message',role:'user',content:[{type:'input_text',
+   text:'<send_user_message_question_reply>\n'+reply+'\n</send_user_message_question_reply>'}]});
+  await unread.waitFor({state:'hidden'});
+  askUser('second');
+  await unread.waitFor();
+  await face.click();
+  await unread.waitFor({state:'hidden'});
+  const card=page.locator('#messages [data-choice-state="external"]');
+  await card.waitFor();
+  assert((await card.textContent()).includes('请补充测试范围'));
+  assert((await card.textContent()).includes('请在 Codex 中回答'));
+  assert(!(await page.locator('#messages').textContent()).includes('LOCAL_ONLY'));
+  assert.equal(new Set(alerts).size,2);
+  assert.equal(alerts.length,2);
+  await page.close();
+  console.log('PASS Codex async input without options, collapsed alert, unread count and external resolution');
  } finally {
   if (browser) await browser.close();
   await stop();

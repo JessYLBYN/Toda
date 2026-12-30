@@ -6,7 +6,7 @@ window.TodaChoices = function(item,message,chat,refresh) {
  const {strings:s}=window.TodaI18n;
  const selected=Array(questions.length).fill(null),groups=[];
  const notice=document.createElement('div');
- let sending=false,closed=!!external;
+ let sending=false,closed=false;
  item.classList.add('choice-card');
  notice.className='choice-notice';
  notice.setAttribute('role','status');
@@ -14,7 +14,7 @@ window.TodaChoices = function(item,message,chat,refresh) {
   groups.forEach(({buttons,field,submit},index)=>{
    const pick=selected[index];
    buttons.forEach((button,i)=>{
-    button.disabled=closed||sending;
+    button.disabled=!!external||closed||sending;
     button.setAttribute('aria-pressed',String(Array.isArray(pick)?pick.includes(i):pick===i));
    });
    if(field){
@@ -39,7 +39,7 @@ window.TodaChoices = function(item,message,chat,refresh) {
   paint();
  }
  async function choose(index,pick){
-  if(closed||sending)return;
+  if(external||closed||sending)return;
   selected[index]=pick;
   if(selected.includes(null)){paint();return}
   if(!chat){finish(selected.slice());return}
@@ -102,7 +102,7 @@ window.TodaChoices = function(item,message,chat,refresh) {
     if(field.value.trim())choose(index,field.value.trim());
     else if(Array.isArray(selected[index]))choose(index,selected[index]);
    };
-   field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit.click()}};
+   field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit.click()}};
    field.oninput=()=>{if(!sending){selected[index]=null;paint()}};
    row.append(field,submit);section.append(row);Object.assign(group,{field,submit});
   }
@@ -114,8 +114,14 @@ window.TodaChoices = function(item,message,chat,refresh) {
  }else if(queued)notice.textContent=window.TodaCodexCopy()[1];
  item.append(notice);
  paint();
+ if(external&&Array.isArray(message.choice.selected))finish(message.choice.selected);
  item.updateChoice=(pending,answers)=>{
   if(closed)return;
+  if(external){
+   // The desktop owns this request. Only a matching reply can close its card.
+   if(Array.isArray(answers[key]))finish(answers[key]);
+   return;
+  }
   if(!Object.hasOwn(pending,key))return finish(answers[key]);
   if(pending[key]){
    sending=true;notice.textContent='…';paint();

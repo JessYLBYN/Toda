@@ -36,7 +36,7 @@ class Session:
         self.task = dict(id=uuid4().hex, agentId=source, captainId=captain, title=title,
                          startedAt=int(time.time() * 1000), status="Running", model="")
 
-        self.activity = Activity(store, self.tag, self.task["id"])
+        self.activity = Activity(store, self.tag, self.task["id"],source=source,session=session)
 
     def send(self, data):
         msg, _, digest = parse_message(data)
@@ -55,12 +55,13 @@ class Session:
             if self.busy:
                 raise ChatError(409, "agent_busy")
             self.dispatch(msg["text"])
-            receipt = self.store.append(data)
+            receipt = self.store.append(data, delivery="submitted")
+            self.activity.observe("user",msg["text"],uid=msg["clientId"])
             self.followup.sent(msg["clientId"])
             return receipt
 
     def dispatch(self, text):
-        """Called under the session lock, including for an already recorded queued input."""
+        """Submit directly to the exact connected session under its lock."""
         if self.closed or not self.online:
             raise ChatError(503, "agent_offline")
         if self.busy or self.pending:
@@ -75,6 +76,7 @@ class Session:
 
     def reply(self, text):
         if not self.pending and text.strip() and self.followup.offer(text):
+            self.activity.observe("assistant",text,"question")
             return
         self.activity.reply(text)
 
@@ -349,6 +351,7 @@ def bind(server, source, session, cwd, captain):
         raise ValueError("Install or select an available CLI for the chosen agent.")
     identity = hashlib.sha256(json.dumps([source, str(cwd), session, captain]).encode()).hexdigest()
     store = ChatStore(server.connections.path.parent/"sessions"/(identity+".sqlite3"))
+    store.progress_feed = server.stages.dialogue
     cls = ClaudeSession if source=="claude" else AcpSession
     agent = {"qwen":"qwen-code","kimi":"kimi-cli","grok":"grok-cli"}.get(source,source)
     bridge = cls(agent,session,captain,store,NAMES[source])

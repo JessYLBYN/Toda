@@ -141,14 +141,25 @@
  more.onpointerenter=more.onfocus=captains.hide;
  count.className='captain-overflow';count.dir='ltr';
  more.append(count);
+ function fileCount(task){
+  if(Array.isArray(task.modifiedFiles))return new Set(task.modifiedFiles.filter(p=>typeof p==='string'&&p.trim())).size;
+  return Number.isSafeInteger(task.modifiedFileCount)&&task.modifiedFileCount>0?task.modifiedFileCount:0;
+ }
+ function captainSummary(group){
+  // Keep raw tasks intact. Deduplicate paths within a task, then sum each
+  // task's count, including tasks outside the first five rows on Home.
+  const {modifiedFiles,...head}=group[0];
+  head.modifiedFileCount=group.reduce((sum,task)=>sum+fileCount(task),0);
+  return head;
+ }
  function setTasks(snapshot){
   if(!Array.isArray(snapshot))return;
   const tasks=captains.sorted(snapshot);
   liveTasks=tasks;
   // Resolve the skin for all active conversations before painting the strip.
-  threads.assign(tasks);
+  const crew=threads.assign(tasks);
   // Only the desktop strip and its placement preview are limited.
-  const visible=tasks.slice(0,railLimit),remaining=tasks.length-visible.length;
+  const visible=crew.slice(0,railLimit).map(captainSummary),remaining=crew.length-visible.length;
   captains.render(visible,tasks);
   if(remaining){
    count.textContent='+'+remaining;
@@ -170,17 +181,20 @@
  function showConnection(row){
   if(!chat||!row)return;
   const copy=window.TodaRouteCopy();
-  const attached=session?.captain===row.tag;
-  const route=!demo&&!session&&!disconnected&&routes[row.tag];
-  const mailbox=!session&&!routes[row.tag]&&mailboxes.includes(row.tag);
+  // A shared transport tag alone cannot address a particular task.
+  const attached=session?.captain===row.tag&&(!row.shared||session.binding===row.task.id);
+  const routed=routes[row.tag];
+  const route=!demo&&!session&&!disconnected&&(!row.shared||routed?.scope===row.task.id)&&routed;
+  const mailbox=!row.shared&&!session&&!routed&&mailboxes.includes(row.tag);
   const codex=window.TodaCodexCopy();
-  row.sendRoute=route&&['queue','live','resume','defer','pending'].includes(route.mode)?route.mode:null;
+  row.sendRoute=route&&['queue','live','resume','busy'].includes(route.mode)?route.mode:null;
   row.binding=demo?null:attached&&session.online&&!disconnected?session.binding:
    row.sendRoute?route.binding:mailbox?'mailbox':null;
   const readOnly=row.task?.agentId==='codex'?
    [prefs.labels.settings,prefs.labels.generalTab,prefs.labels.agents,'Codex'].join(' → '):copy[0];
   const note=demo?s.demo:disconnected&&!mailbox?copy[0]:attached?session.online?'':session.name+' · '+copy[0]:
    route?.name?window.TodaAgentRouteCopy(route):
+   route?.mode==='resume'?window.TodaAgentRouteCopy({...route,name:'Codex'}):
    route?'Codex · '+codex[route.mode==='queue'?1:route.mode==='live'?3:4]:mailbox?copy[1]:readOnly;
   const changed=row.draftBinding&&row.binding&&row.draftBinding!==row.binding;
   form.dataset.changed=changed?'true':'false';
@@ -207,7 +221,7 @@
  let reply = null;
  let draft = [];
  function updateSendButton(){
-  get('sendButton').disabled=sending || form.dataset.changed==='true' || ['unbound','pending'].includes(form.dataset.route) || (!input.value.trim()&&!draft.length);
+  get('sendButton').disabled=sending || form.dataset.changed==='true' || form.dataset.route==='unbound' || (!input.value.trim()&&!draft.length);
  }
  function status(id, text = '') {
   get(id).textContent = text;
@@ -481,13 +495,13 @@
   const changes=[];
   for(const [id,t] of previous){
    if(next.get(id)?.captainId===t.captainId)continue;
-   changes.push({author:'Captain-'+parseInt(t.captainId),kind:'status',text:t.title+' · '+labelFor('已结束','Ended')});
+   changes.push({author:'Captain-'+parseInt(t.captainId),taskId:t.id,kind:'status',text:t.title+' · '+labelFor('已结束','Ended')});
   }
   for(const [id,t] of next){
    const before=previous.get(id);
    if(before?.captainId===t.captainId&&before.status===t.status&&
     !!before.requiresConfirmation===!!t.requiresConfirmation&&before.confirmationText===t.confirmationText)continue;
-   changes.push({author:'Captain-'+parseInt(t.captainId),kind:t.requiresConfirmation?'message':'status',
+   changes.push({author:'Captain-'+parseInt(t.captainId),taskId:t.id,kind:t.requiresConfirmation?'message':'status',
     requiresConfirmation:!!t.requiresConfirmation,text:t.confirmationText||t.title+' · '+(window.desk?.stateName(t)||t.status)});
   }
   previous=next;
@@ -645,12 +659,12 @@
    return;
   }
   if (!chat) {
-   threads.update([{author:'You',threadId:target.tag,text,reply,files:draft}]);
+   threads.update([{author:'You',threadId:target.tag,taskId:target.task?.id,text,reply,files:draft}]);
    clearDraft();
    log.scrollTop = log.scrollHeight;
    return;
   }
-  if(!target.binding||target.sendRoute==='pending'||demo||session?.handoff||form.dataset.changed==='true')return;
+  if(!target.binding||demo||session?.handoff||form.dataset.changed==='true')return;
   const clientId = draftId ??= crypto.randomUUID();
   const message = {clientId,author:'You',threadId:target.tag,text,mentions:[target.tag],replyTo:reply?.id,binding:target.binding};
   if(target.sendRoute)message.route=target.sendRoute;
@@ -658,15 +672,13 @@
   setSending(true);
   status('chatStatus', labelFor('正在发送…','Sending…'));
   try {
-   const receipt=await chat.send(message, draft.map(entry => entry.file));
+   await chat.send(message, draft.map(entry => entry.file));
    if (draftId === clientId) clearDraft();
    else if(target.draft?.id===clientId){
     for(const file of target.draft.files)URL.revokeObjectURL(file.url);
     target.draft=null;
     target.draftBinding=null;
    }
-   if(receipt?.delivery==='queued'&&message.route==='queue'&&target===threads.current&&!input.value)
-    status('chatStatus',window.TodaCodexCopy()[2]);
   } catch (error) {
    if (draftId === clientId || target.draft?.id===clientId) {
     const reason = {
@@ -675,7 +687,7 @@
      file_limit:labelFor('附件超出限制，请移除后再试。','Attachment limit reached. Remove a file and retry.'),
      invalid_message:labelFor('请检查消息和收件人。','Check your message and recipient.'),
      choice_pending:labelFor('请先回答上方的问题。','Please answer the question above first.'),
-     agent_busy:labelFor('请等当前步骤完成后再发送。','Wait for the current turn to finish.'),
+     agent_busy:labelFor('尚未发送，原会话忙碌。草稿已保留。','Not sent. The original chat is busy. Draft kept.'),
      agent_offline:window.TodaRouteCopy()[0],
      wrong_thread:labelFor('这个小队长还没有接管会话。','This captain has no connected session.'),
      text_only:labelFor('当前接管仅支持文字和选项。','Only text and choices are supported in this session.'),

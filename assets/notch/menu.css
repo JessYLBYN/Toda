@@ -227,6 +227,87 @@
 .thread-title {flex:1;min-width:0;text-align:left}
 #threadTask,#compactStage {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 #compactStage {display:none;font-size:11px}
+#compactStage[data-main] {
+ display:block;margin-top:2px;color:var(--menu-text);font-weight:550;font-variant-numeric:tabular-nums;
+}
+/* Keep the original title and stage aligned. Only the chevron hints at nearby tasks. */
+#chatPanel .thread-header:has(#taskSwitcher:not([hidden])) {padding-block:18px 11px}
+.thread-title {position:relative}
+#taskSwitcher {
+ display:flex;align-items:center;gap:5px;max-width:100%;position:relative;cursor:pointer;
+ padding:3px 0;margin:-3px 0;border:0;background:none;color:var(--menu-muted);
+ font:inherit;font-size:12px;text-align:start;
+}
+#taskSwitcher span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#taskSwitcher svg {flex:none}
+#taskSwitcher:is(:hover,:focus-visible,[aria-expanded=true]) {color:var(--menu-text)}
+#taskSwitcher:is(:hover,:focus-visible) svg {transform:translateY(1.5px)}
+#taskSwitcher[aria-expanded=true] svg {transform:rotate(180deg)}
+#taskSwitcher:focus-visible {outline:2px solid var(--panel-link);outline-offset:2px;border-radius:4px}
+#taskTabs {
+ position:absolute;z-index:4;top:calc(100% + 9px);left:-8px;width:min(224px,100%);
+ max-height:min(236px,48vh);overflow-y:auto;overscroll-behavior:contain;padding:5px;
+ --mark-right:3px;--mark-width:8px;
+ background:linear-gradient(165deg,#ffffff0b,transparent 68%),var(--panel-wash);
+ box-shadow:var(--panel-highlight),inset 0 0 0 1px #ffffff0d,0 8px 26px #0006;
+ border-radius:15px;color:var(--menu-text);cursor:default;
+}
+@media(prefers-reduced-transparency:no-preference) {
+ #taskTabs {-webkit-backdrop-filter:blur(26px) saturate(155%);backdrop-filter:blur(26px) saturate(155%)}
+}
+#taskTabs button {
+ width:100%;min-height:34px;padding:7px 9px 7px 6px;border:0;display:flex;align-items:center;
+ gap:7px;text-align:start;background:none;color:inherit;border-radius:10px;font-size:12px;cursor:pointer;
+}
+#taskTabs b {font-weight:450;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#taskTabs button::before {
+ content:"";flex:none;width:10px;height:6px;transform:translateY(-1px) rotate(-45deg);
+ border:solid transparent;border-width:0 0 2px 2px;border-radius:1px;
+}
+#taskTabs button[aria-checked=true]::before {border-color:color-mix(in srgb,var(--task-tint) 70%,white)}
+#taskTabs button[aria-checked=true] b {font-weight:620}
+#taskTabs button:is(:hover,:focus-visible) {background:var(--panel-fill)}
+#taskTabs button:focus-visible {outline:1px solid var(--panel-edge);outline-offset:-1px}
+:is(#taskTabs,#taskAlerts) :is(.quiet-dot,.unread-count) {flex:none;background:#e63146;color:white;border-radius:12px}
+:is(#taskTabs,#taskAlerts) .quiet-dot {width:6px;height:6px;margin-inline:4.5px}
+:is(#taskTabs,#taskAlerts) .unread-count {font-size:10px;line-height:15px;font-weight:650;min-width:15px;padding-inline:3px;text-align:center}
+/* Only other tasks with unread activity use this space. No permanent tab row. */
+#taskAlerts {display:flex;align-items:center;gap:6px;max-width:38%;min-width:0}
+.thread-header:has(#taskAlerts:not([hidden])) .thread-title {flex:0 1 auto}
+.thread-header #taskAlerts {margin-left:auto}
+#unreadTasks {min-width:0}
+#taskAlerts button {
+ display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;
+ min-height:18px;padding:0;border:0;background:none;color:var(--menu-muted);
+ font:inherit;font-size:11px;line-height:16px;cursor:pointer;
+}
+#taskAlerts b {font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#taskAlerts button:is(:hover,:focus-visible) {color:var(--menu-text)}
+#taskAlerts button:is(:hover,:focus-visible) b {text-decoration:underline;text-underline-offset:3px}
+#taskAlerts #moreUnreadTasks {width:auto;flex:none;direction:ltr;color:var(--panel-link)}
+@media(hover:none) {#taskAlerts button {min-height:23px}}
+@media(prefers-reduced-motion:no-preference) {
+ #taskSwitcher,#taskSwitcher svg {transition:color .15s,transform .16s ease}
+ #taskTabs:not([hidden]) {animation:reveal-tasks .14s ease-out}
+ @keyframes reveal-tasks {from{opacity:0;transform:translateY(-4px)}}
+}
+@media(hover:none) {#taskTabs button {min-height:42px}}
+@media(prefers-reduced-transparency:reduce) {#taskTabs {background:var(--panel-solid)}}
+@media(max-width:530px) {
+ .thread-title {position:static}
+ #taskAlerts {max-width:34%;gap:3px}
+ #taskAlerts button {gap:3px}
+ #taskTabs {top:calc(100% - 4px);left:9px;width:calc(100% - 18px)}
+ #chatPanel .thread-header:has(#taskSwitcher:not([hidden])) #threadState {max-width:22%}
+}
+@media(max-width:420px) {
+ #chatPanel .thread-header:has(#threadState:not([hidden])):has(#taskAlerts:not([hidden])) {
+  display:grid;grid-template-columns:max-content minmax(0,1fr) auto;row-gap:1px;
+ }
+ #chatPanel .thread-header:has(#taskAlerts:not([hidden])) #threadState {grid-column:1;grid-row:2;max-width:21vw}
+ .thread-header:has(#threadState:not([hidden])) .thread-title {grid-column:2;grid-row:1/3}
+ .thread-header:has(#threadState:not([hidden])) #taskAlerts {grid-column:3;grid-row:1/3;max-width:26vw}
+}
 #threadState {display:flex;gap:6px;align-items:center;font-size:11px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #threadState:is([data-state=waiting],[data-state=thinking],[data-state=failure],[data-state=sleeping])::before {content:"";width:7px;height:7px;border-radius:50%;flex:none}
 #threadState[data-state=waiting]::before {background:#e49b26}
@@ -239,7 +320,8 @@
  --stage-size:52px;
  --stage-ink:color-mix(in srgb,var(--stage-end) 31%,var(--menu-text));
  --stage-path:color-mix(in srgb,var(--stage-end) 29%,var(--panel-rule));
- position:relative;flex:none;min-height:0;width:103px;margin:0 11px 0 0;
+ /* Reserve the 19px fork even on the main path so chat never reflows on review. */
+ position:relative;flex:none;min-height:0;width:122px;margin:0 11px 0 0;
 }
 .stage-list {
  position:absolute;inset:0;margin:0;padding:0;list-style:none;cursor:default;
@@ -255,7 +337,7 @@
 .stage-list::before,.stage-list::after {content:"";display:block;height:calc((100% - var(--stage-size)) / 2)}
 #taskProgress li {
  position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;
- height:var(--stage-size);border-radius:10px;cursor:default;color:var(--menu-muted);font-size:11.5px;
+ height:var(--stage-size);border-radius:10px;cursor:default;color:var(--menu-muted);font-size:11px;
 }
 #taskProgress li:focus-visible {outline-offset:-2px!important}
 #taskProgress li:not(:last-child)::before {
@@ -265,7 +347,13 @@
 #taskProgress li[data-phase=done]::before {background:var(--stage-middle)}
 #taskProgress li[data-phase=done]:has(+ [data-phase=current])::before {background:linear-gradient(var(--stage-middle),var(--stage-end))}
 #taskProgress li:hover .stage-name {color:var(--stage-ink)}
-.stage-name {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-name {
+ min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+ line-height:15px;max-height:30px;overflow:hidden;overflow-wrap:anywhere;
+ white-space:normal;text-wrap:balance;text-align:right;
+}
+/* Keep CJK phrases together when the summary provides a word boundary. */
+li[aria-label*=" "] .stage-name {word-break:keep-all}
 .stage-marker {position:relative;display:grid;place-items:center;flex:none;width:29px;height:29px}
 .stage-marker::before,.stage-marker::after {grid-area:1/1}
 [data-phase=done] .stage-marker::before {
@@ -277,7 +365,7 @@
  content:"";width:6px;height:3px;margin-top:-1px;border:solid #fff;border-width:0 0 2px 2px;
  transform:rotate(-45deg);
 }
-#taskProgress [data-phase=current] {color:var(--stage-ink);font-weight:650;font-size:12px}
+#taskProgress [data-phase=current] {color:var(--stage-ink);font-weight:650}
 [data-phase=current] .stage-marker {
  background:radial-gradient(closest-side,var(--panel-solid) 20%,var(--panel-fill) 65%,transparent);
  filter:drop-shadow(0 2px 4px color-mix(in srgb,var(--stage-end) 44%,transparent));
@@ -300,7 +388,10 @@
 @media(max-width:530px){
  #taskProgress {width:29px;margin-right:5px}
  #taskProgress .stage-name {display:none}
- #compactStage {display:block}
+ #compactStage,#compactStage[data-main] {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  max-height:30px;line-height:15px;white-space:normal;overflow-wrap:anywhere;
+ }
 }
 .drop-hint {display:none;position:absolute;inset:5px;z-index:3;pointer-events:none;place-items:center;color:var(--menu-text);background:color-mix(in srgb,var(--chat-field) 89%,transparent);border:2px dashed var(--menu-muted);border-radius:10px}
 #chatPanel.dragging .drop-hint {display:grid}
@@ -768,3 +859,30 @@
 #handoffActions button:disabled {opacity:.6}
 #chatForm[data-handoff] :is(#attachButton,#sendButton,#chatInput) {display:none}
 #handoffText {padding:8px 12px;min-width:0;border-radius:14px;resize:none;border:none;font:inherit;color:var(--menu-text);background:var(--chat-field)}
+
+/* Keep the main line in place. The inset path runs from the actual origin
+   to the live review step, then rejoins the paused main step with a dotted line. */
+#taskProgress .review-path {
+ position:absolute;right:0;top:50%;width:49px;overflow:visible;pointer-events:none;
+ fill:none;stroke:var(--stage-middle);stroke-width:2.4;stroke-linecap:round;
+}
+#taskProgress .review-path path+path {stroke:var(--stage-end);stroke-dasharray:2 5;opacity:.7}
+#taskProgress[data-branch] li[data-along-review]:not([data-review]) {gap:19px}
+#taskProgress[data-branch] li[data-review] {padding-right:19px}
+#taskProgress[data-branch] li:is([data-review],:has(+ [data-review]))::before {background:var(--stage-path)}
+#taskProgress [data-review-origin] .stage-marker::before {box-shadow:0 0 0 3px var(--stage-path)}
+#taskProgress [data-phase=paused] .stage-marker::before {
+ content:"";background:var(--panel-solid);border:2px solid var(--stage-middle);border-radius:50%;
+}
+#taskProgress [data-phase=paused] .stage-marker::after {content:""}
+#taskProgress [data-review-result] .stage-marker::before {outline:1px solid var(--stage-middle);outline-offset:2px}
+#taskProgress [data-review-state=pending] .stage-marker::after {
+ content:'↻';width:auto;height:auto;color:#fff;transform:none;border:0;font-size:12px;line-height:1;margin:0;
+}
+#taskProgress [data-review-state=paused] .stage-marker::before {width:12px;height:12px;border-color:var(--stage-middle)}
+#taskProgress [data-review-state=paused] .stage-marker::after {content:'';width:3px;height:6px;border-inline:2px solid var(--stage-ink);box-sizing:content-box}
+#taskProgress[data-branch=waiting] [aria-current] .stage-marker {outline:1.5px dashed var(--stage-middle);outline-offset:1px;border-radius:50%}
+#taskProgress [data-review] .stage-name {color:var(--stage-ink)}
+.stage-tip small {display:block;color:var(--stage-ink);font-weight:600;font-size:11px;margin-bottom:2px;text-wrap:balance}
+.stage-tip span+small {margin-top:6px}
+@media(max-width:530px){#taskProgress[data-branch] {width:49px}}

@@ -21,6 +21,9 @@
   el('usageColumn').hidden=!api;
   el('usageColumn').textContent=usageLabel();
   el('permissionInfo').textContent = preview ? prefs.labels.preview : api ? window.TodaApiNote() : window.TodaConnectionCopy()[1];
+  for(const caption of rows.querySelectorAll('.dialogue-consent span')){
+   caption.textContent=window.TodaDialogueNotice();
+  }
   const notice=el('planSharingInfo');
   notice.hidden=preview||!state?.remotePlans;
   notice.textContent=notice.hidden?'':window.TodaPlanNotice();
@@ -85,6 +88,10 @@
     if(Array.isArray(selected[kind]))selected[kind].push(input.value);
     else selected[kind]=true;
    }
+  }
+  if(state?.dialogueAgents){
+   selected.dialogueSources=Array.from(rows.querySelectorAll('[name=dialogue]:checked'))
+    .map(input=>input.value).filter(id=>selected.progress.includes(id));
   }
   return selected;
  }
@@ -167,6 +174,23 @@
    }else input.setAttribute('role','switch');
    label.append(input,document.createElement('i'));
    row.append(name,label);
+   if(!provider && !preview && data.remotePlans && data.dialogueAgents?.includes(agent.id)){
+    const grant=document.createElement('label'),toggle=document.createElement('input');
+    grant.className='dialogue-consent';
+    toggle.type='checkbox';toggle.name='dialogue';toggle.value=agent.id;
+    toggle.checked=!!(draft||data).dialogueSources?.includes(agent.id);
+    const sync=()=>{
+     const on=input.checked&&!input.indeterminate;
+     grant.hidden=toggle.disabled=!on;
+     if(!on)toggle.checked=false;
+    };
+    input.addEventListener('change',sync);
+    sync();
+    const caption=document.createElement('span');
+    caption.textContent=window.TodaDialogueNotice();
+    grant.append(toggle,caption);
+    row.append(grant);
+   }
    switches.set(input,scope);
    rows.append(row);
   }

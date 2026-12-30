@@ -32,7 +32,7 @@ def active_assignments(rows):
 def task_updates(old, new, initial):
     """Diff full snapshots once at the source. A file-count change is not a message."""
     for key in old.keys() - new.keys():
-        yield dict(author="Captain-" + str(int(key[1][:2])), kind="status", text="Ended")
+        yield dict(author="Captain-" + str(int(key[1][:2])), taskId=key[0], kind="status", text="Ended")
     for key, task in new.items():
         before = old.get(key, {})
         ask = task.get("requiresConfirmation", False)
@@ -43,7 +43,7 @@ def task_updates(old, new, initial):
         elif initial or (before.get("status", "").lower() == task["status"].lower()
                          and not before.get("requiresConfirmation")):
             continue
-        yield dict(author="Captain-" + str(int(key[1][:2])), requiresConfirmation=ask,
+        yield dict(author="Captain-" + str(int(key[1][:2])), taskId=key[0], requiresConfirmation=ask,
                    kind="message" if ask else "status",
                    text=(prompt or "Waiting for confirmation") if ask else task["status"].strip()[:80])
 
@@ -72,6 +72,7 @@ class ChatBridge:
         with lock:
             if not hasattr(self.server, "chat_store"):
                 self.server.chat_store = ChatStore(getattr(self.server, "chat_db", DEFAULT_DB))
+            self.server.chat_store.progress_feed = self.server.stages.dialogue
             return self.server.chat_store
 
     def chat_request(self, handle):
@@ -126,7 +127,8 @@ class ChatBridge:
                               agentSession=dict(captain=bridge.tag, binding=bridge.task["id"],
                                                 name=bridge.task["title"], online=bridge.online,
                                                 handoff=bridge.task["agentId"] if manual else None) if visible else None)
-            return self.chat_snapshot(result)
+            session = getattr(bridge,"thread",None) or getattr(bridge,"session",None)
+            return self.chat_snapshot(result, {bridge.task["id"]:session})
         permissions, tasks, recent, revision, routes, pending = self.discovered(store)
         result = store.read(after, thread, include_choices=bool(routes))
         if self.headers.get("X-Toda-Routes") == "1":
@@ -150,7 +152,11 @@ class ChatBridge:
                 result["recentTasks"] = history
         if permissions["progress"]:
             self.server.progress.request(store, tasks, self.server.codex_routes.routed_logs() | self.server.agent_logs)
-        self.chat_snapshot(result)
+        # Only trusted, attached routes can look up conversation memory. Never expose
+        # native session IDs or allow mailbox task snapshots to choose a memory key.
+        sessions = {t["id"]:t.get("sessionId") for t in tasks
+                    if routes.get("Captain-"+str(int(t["captainId"][:2])),{}).get("scope")==t["id"]}
+        self.chat_snapshot(result, sessions)
 
     def discovered(self, store, refresh=False):
         with self.server.discovery_lock:
@@ -158,20 +164,20 @@ class ChatBridge:
             with lock:
                 manual = self.server.active_tasks
                 revision = self.server.task_revision
-            logs, records = {}, {}
+            logs, records, returning = {}, {}, []
             tasks, recent = self.server.codex_tasks.snapshot(permissions, manual, refresh=refresh,
-                                                           routes=logs, agent_records=records)
-            routes, pending = self.server.codex_routes.sync(store, tasks, recent, logs, permissions)
-            other, questions = self.server.agent_routes.sync(store, tasks, recent, records, permissions)
+                                                           routes=logs, agent_records=records, returning=returning)
+            routes, pending = self.server.codex_routes.sync(store, tasks, returning, logs, permissions)
+            other, questions = self.server.agent_routes.sync(store, tasks, returning, records, permissions)
             self.server.agent_logs = frozenset(r.path for r in records.values() if r.started and not r.invalid)
             return permissions, tasks, recent, revision, {**routes, **other}, {**pending, **questions}
 
-    def chat_snapshot(self, result):
+    def chat_snapshot(self, result, sessions=None):
         if self.headers.get("X-Toda-Routes") == "1":
             bridge = getattr(self.server, "agent_chat", None) or getattr(self.server, "codex_chat", None)
             project_messages(result, bridge, self.headers.get("X-Toda-Locale"))
         self.server.stages.project(result, self.headers.get("X-Toda-Progress"),
-                                   self.headers.get("X-Toda-Locale"), self.store())
+                                   self.headers.get("X-Toda-Locale"), self.store(), sessions)
         self.chat_json(200, result)
 
     def do_POST(self):
@@ -206,16 +212,18 @@ class ChatBridge:
                 tag = data.get("threadId")
                 route = routes.get(tag, {}) if isinstance(tag, str) else {}
                 bridge = self.server.agent_routes if route.get("name") else self.server.codex_routes
-                if self.path == "/chat/inbox":
-                    ident, delivery = bridge.send(data)
-                    return self.chat_json(201, {"id": ident, "delivery": delivery})
+            # A CLI handshake can take seconds. Keep polling and revocation available.
+            if self.path == "/chat/inbox":
+                ident, delivery = bridge.send(data)
+                return self.chat_json(201, {"id": ident, "delivery": delivery})
         if self.path == "/chat/choice":
             delivery = bridge.answer(data)
             return self.chat_json(202, {"status": delivery or "submitted"})
         if bridge and self.path == "/chat/inbox":
             if data.get("binding") != bridge.task["id"]:
                 raise ChatError(409, "wrong_thread")
-            return self.chat_json(201, {"id": bridge.send(data)})
+            entry = bridge.send(data)
+            return self.chat_json(201, {"id": entry, "delivery": self.store().delivery(entry)})
         if bridge and self.path == "/tasks/active":
             raise ChatError(409, "bound_session")
         if self.path == "/tasks/active":
@@ -242,7 +250,7 @@ class ChatBridge:
                 previous = active_assignments(self.server.active_tasks)
                 current = active_assignments(tasks)
                 for message in task_updates(previous, current, not self.server.task_revision):
-                    store.append(message)
+                    store.append(message, task_id=message["taskId"])
                 self.server.codex_tasks.update_manual(previous, current, tasks)
                 self.server.active_tasks, self.server.task_revision = list(current.values()), uuid4().hex
             return self.chat_json(200, {"status":"ok"})

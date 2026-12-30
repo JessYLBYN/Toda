@@ -1,4 +1,4 @@
-// The meter and Home summary track today. Charts follow the selected local day.
+// The edge and Home's large counter share rolling output. The other totals use local days.
 (() => {
  const t = (cn,en) => TodaI18n.locale.startsWith('zh') ? cn : en;
  const fmt = n => Number.isSafeInteger(n) ? n.toLocaleString('en-US') : '—';
@@ -11,8 +11,9 @@
  let snapshot = null, selected = null, stale = false;
  function localizeUsage(){
   const s=prefs.labels;
-  el('inputLabel').textContent=s.input;
-  el('outputLabel').textContent=s.output;
+  el('inputLabel').textContent=s.todayInput;
+  el('totalLabel').textContent=s.todayTotal;
+  el('totalLabel').title=s.today+' · '+s.input+' + '+s.output;
   el('hourLabel').textContent=s.hourly;
   el('modelLabel').textContent=s.models;
   days.setAttribute('aria-label',t('最近七天','Last seven days'));
@@ -63,21 +64,20 @@
    flip(back,90,0,180).onfinish = () => {back.remove();base.remove()};
   });
  }
- function renderUsage(day, animate=false) {
-  const total = day?.total;
-  const label = prefs.labels.today;
-  const period = label + ({en:' · recorded tokens','zh-Hans':'已记录 Token','zh-Hant':'已記錄 Token'}[TodaI18n.locale]||' · Token');
-  meterDigits(meter,total,animate);
-  if(previewMeter) meterDigits(previewMeter,total,animate && !!previewMeter.getClientRects().length);
-  el('meterPeriod').textContent = period;
-  el('outputCount').textContent = fmt(total);
-  meter.setAttribute('aria-label',period+' '+fmt(total));
+ function renderUsage(day, output24h, animate=false) {
+  const caption=prefs.labels.rollingOutput;
+  const value=fmt(output24h);
+  meterDigits(meter,output24h,animate);
+  if(previewMeter) meterDigits(previewMeter,output24h,animate && !!previewMeter.getClientRects().length);
+  el('meterPeriod').textContent = caption;
+  el('outputCount').textContent = value;
+  meter.setAttribute('aria-label',caption+' '+value);
+
   const count = el('summaryCount');
-  const value = fmt(total);
   count.style.setProperty('--length',value.length);
   count.replaceChildren(...Array.from(value,c=>create('span',c,c === ',' ? 'summary-comma' : 'summary-tile')));
-  el('summaryPeriod').textContent = period;
-  for(const key of ['input','output']){
+  el('summaryPeriod').textContent = caption;
+  for(const key of ['input','total']){
    const field=el(key+'Value');
    field.textContent=fmt(day?.[key]);
    field.style.setProperty('--length',field.textContent.length);
@@ -164,7 +164,7 @@
  function draw(animate=false) {
   const list = snapshot?.days || [];
   const current = list[list.length-1];
-  // Browsing history only updates the breakdown. The notch and Home stay on today.
+  // Browsing history only updates the breakdown.
   const day = list.find(d=>d.date === selected) || current;
   if(day===current)selected=null;
   const totals=el('dayTotals');
@@ -192,7 +192,7 @@
    button.replaceChildren(d === current ? prefs.labels.today : shortDate(d.date),
     create('strong',d.total == null ? '—' : compact.format(d.total)));
   });
-  renderUsage(current,animate);
+  renderUsage(current,snapshot?.output24h,animate);
   renderHours(day);
   renderBreakdown(day);
   renderStatus();

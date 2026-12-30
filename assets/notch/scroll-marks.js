@@ -2,7 +2,7 @@
 (() => {
  const regions = document.querySelectorAll(
   '#runningTasks,#chatMembers,#messages,#usagePanel,#agentUsage,#modelUsage,#usageReports,' +
-  '.pref-body,#languageMenu,#agentChoices,#connectForm,#portraits'
+  '.pref-body,#languageMenu,#taskTabs,#agentChoices,#connectForm,#portraits'
  );
  const marks = document.createElement('div');
  marks.className = 'scroll-marks';

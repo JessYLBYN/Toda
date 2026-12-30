@@ -149,7 +149,7 @@ async function run(browser,skin,reducedMotion,cutout,bottom){
   await page.addStyleTag({path:path.join(__dirname,'macos/Surface.css')});
   await page.addScriptTag({path:path.join(__dirname,'macos/Surface.js')});
   await tasks(0);
-  await page.evaluate(()=>renderUsage({total:87654321,input:86543210,output:1111111},false));
+  await page.evaluate(()=>renderUsage({total:87654321,input:86543210,output:1111111},9999999,false));
   await page.waitForFunction(()=>window.crop?.lip&&window.crop.bounds.length===1);
   assert.deepEqual(await button.boundingBox(),{x:1266,y:368,width:14,height:64});
   await direct(button,'top',true);

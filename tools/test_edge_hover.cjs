@@ -68,7 +68,7 @@ async function checkHorizontal(page){
   await page.goto(pathToFileURL(path.join(root,'notch-preview.html')).href+'?captains=many');
   await page.addStyleTag({path:path.join(bridge,'Surface.css')});
   await page.addScriptTag({path:path.join(bridge,'Surface.js')});
-  await page.evaluate(()=>renderUsage({total:12345678,input:10000000,output:2345678},false));
+  await page.evaluate(()=>renderUsage({total:12345678,input:10000000,output:2345678},8765432,false));
   const panel=$('#dropdown'),peek=$('#captainPeek'),usage=$('#usageBubble');
   const heads=$('#captainRail button:not(.captain-more)');
   const hover=async loc=>{

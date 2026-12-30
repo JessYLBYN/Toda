@@ -24,29 +24,43 @@
  const extras=Object.keys(portraits).map(id=>parseInt(id)).filter(n=>!prefs.fur.has(n));
  const substitutes=new Map(extras.map((n,i)=>[n,shapes[(i+shapes.length-1)%shapes.length]]));
  const fallback=n=>substitutes.get(n)??n;
- let cast=new Map(),working=new Set();
- function matchCast(active,contacts){
+ let cast=new Map(),working=new Map();
+ function matchCast(tasks,contacts){
   if(prefs.state.skin!=='furfur')return null;
+  const active=[...tasks.keys()];
   const free=new Set([...shapes].reverse()),next=new Map();
   // Always allocate working captains first, independent of inbox activity.
   for(const group of [active,contacts]){
    const priority=group.slice(0,free.size);
-   if(group===active)for(const n of priority){
-    if(working.has(n)&&free.delete(cast.get(n)))next.set(n,cast.get(n));
+   if(group===active)for(const n of group){
+    // An address may be recycled in the same poll that frees a face.
+    // Only an ongoing task can keep a previously shared face.
+    if(cast.has(n)&&tasks.get(n).some(t=>working.get(t.id)===n)){
+     const art=cast.get(n);
+     next.set(n,art);
+     free.delete(art);
+    }
    }
    for(const n of priority)if(!next.has(n)&&free.delete(n))next.set(n,n);
    for(const n of priority)if(!next.has(n)&&free.delete(fallback(n)))next.set(n,fallback(n));
+   const load=new Map(shapes.map(art=>[art,0]));
+   for(const art of next.values())load.set(art,load.get(art)+1);
    for(const n of group){
     if(next.has(n))continue;
-    const key=free.values().next().value??fallback(n);
+    // Once every face is working, share them in skin order. Keep each
+    // transport tag intact so the corresponding tab still owns its route.
+    const key=free.values().next().value??(group===active?
+     shapes.reduce((a,b)=>load.get(b)<load.get(a)?b:a):fallback(n));
     next.set(n,key);
+    load.set(key,load.get(key)+1);
     free.delete(key);
    }
   }
   // A working captain may still be wearing a substitute after a peer leaves.
   // Give its freed shape an idle slot without overwriting the working face.
   for(const key of free)next.set(next.has(key)?extras.find(n=>!next.has(n)):key,key);
-  working=new Set(active);
+  working.clear();
+  for(const [n,list] of tasks)for(const task of list)working.set(task.id,n);
   cast=next;
   return cast;
  }
@@ -114,10 +128,6 @@
   b.onfocus=()=>tip(id);b.onblur=b.onpointerleave=later;
   nodes.set(id,b);return b;
  }
- function fileCount(task){
-  if(Array.isArray(task.modifiedFiles))return new Set(task.modifiedFiles.filter(p=>typeof p==='string'&&p.trim())).size;
-  return Number.isSafeInteger(task.modifiedFileCount)&&task.modifiedFileCount>0?task.modifiedFileCount:0;
- }
  let last=[];
  function render(visible){
   last=visible;
@@ -129,7 +139,7 @@
    const n=parseInt(t.captainId);
    b.dataset.faceSide=prefs.faceSide(prefs.state.skin==='furfur'?shape(n):n);
    setArtwork(b.firstChild,image(t));
-   const count=fileCount(t),badge=b.lastChild;
+   const count=t.modifiedFileCount,badge=b.lastChild;
    badge.hidden=count<2;badge.textContent=count<2?'':String(count);
    badge.style.setProperty('--badge-size',Math.max(12,4+badge.textContent.length*5)+'px');
    b.setAttribute('aria-label',[portraits[t.captainId],t.agentId,t.title].filter(Boolean).join(' · ')+(count>1?'，正在修改 '+count+' 个文件':''));

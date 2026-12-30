@@ -136,8 +136,16 @@ extension TodaLauncher {
             guard ok=="true" else{return}
         }
         call("screen(\(screenArgs[0]),0,\(screenArgs[2]))")
-        _=await js("renderUsage({total:12345678,input:10000000,output:2345678},false)")
+        _=await js("renderUsage({total:12345678,input:10000000,output:2345678},8765432,false)")
         await pause(180)
+        guard await js("""
+            String(el('outputCount').textContent==='8,765,432' && el('summaryCount').textContent==='8,765,432'
+              && el('inputValue').textContent==='10,000,000' && el('totalValue').textContent==='12,345,678'
+              && el('summaryPeriod').textContent===el('meterPeriod').textContent
+              && ['meter','orderMeter'].every(id=>[...el(id).querySelectorAll('.digit:not(.unused)')]
+                   .map(d=>d.firstChild.dataset.value).join('')==='8765432'))
+            """)=="true" else{print("FAIL rolling output vs daily total");return}
+        print("PASS native rolling output on strip, layout preview and Home, daily input and total on Home")
         await report("joined-idle")
         let emptySize=window.frame.size
         _=await js("window.dispatchEvent(new CustomEvent('notch:tasks',{detail:notchCaptains.demo()}))")
@@ -208,10 +216,63 @@ extension TodaLauncher {
             })()
             """)=="true" else{print("FAIL task avatar or metadata");return}
         print("PASS top insets and working captain with task details")
+        guard window.makeFirstResponder(web) else{print("FAIL chat first responder");return}
+        guard await js("""
+            (() => {
+              document.querySelector('#chatMembers [data-thread]').click();
+              const input=el('chatInput');
+              input.focus();
+              input.addEventListener('compositionstart',()=>input.dataset.composing='yes',{once:true});
+              input.addEventListener('compositionend',()=>input.dataset.composing='no',{once:true});
+              return String(document.activeElement===input && !el('dropdown').inert);
+            })()
+            """)=="true" else{print("FAIL chat focus during composition");return}
+        await pause(120)
+        guard let client=web.inputContext?.client, client.windowLevel?()==window.level.rawValue,
+              window.level.rawValue>NSWindow.Level.floating.rawValue else{
+            print("FAIL chat input window level");return
+        }
+        // Simulate an IME without switching the user's keyboard or making the window key.
+        let selection=NSRange(location:NSNotFound,length:0)
+        client.setMarkedText("nihao",selectedRange:NSRange(location:5,length:0),replacementRange:selection)
+        await pause(100)
+        guard await js("""
+            (() => {
+              const input=el('chatInput');
+              input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true}));
+              return String(input.value==='nihao' && input.dataset.composing==='yes' && !el('dropdown').inert);
+            })()
+            """)=="true" else{print("FAIL chat marked text or IME Escape");return}
+        client.insertText("你好",replacementRange:selection)
+        await pause(100)
+        guard await js("String(el('chatInput').value==='你好' && el('chatInput').dataset.composing==='no')")=="true"
+            else{print("FAIL chat IME commit");return}
+        print("PASS native chat input reports panel level, preserves IME Escape and commits Chinese")
+        _=await js("el('chatInput').value='';el('chatInput').blur();el('openHome').click()")
         _=await js("window.dispatchEvent(new CustomEvent('notch:tasks',{detail:[]}))")
         leave();await pause(900)
         await report("fold")
         guard !wide else{return}
+        func bar(_ x:CGFloat,_ y:CGFloat,_ opacity:CGFloat=1)->[String:Any] {
+            [kCGWindowLayer as String:Int(CGWindowLevelForKey(.mainMenuWindow)),
+             kCGWindowAlpha as String:opacity,
+             kCGWindowBounds as String:["X":x,"Y":y,"Width":screenRect.width,"Height":CGFloat(30)]]
+        }
+        guard TopMenuBar.isVisible(width:screenRect.width,windows:[bar(0,0)]),
+              !TopMenuBar.isVisible(width:screenRect.width,windows:[bar(0,-29),bar(screenRect.width,0),bar(0,0,0)])
+        else{print("FAIL menu bar geometry");return}
+        func setBar(_ visible:Bool){
+            simulatedBarVisible=visible
+            presentationChanged()
+            syncVisibility(at:ProcessInfo.processInfo.systemUptime)
+        }
+        setBar(false)
+        hover()
+        await pause(200)
+        guard topSuppressed,!window.isVisible,!inside,!wide else{print("FAIL hidden top hit targets");return}
+        setBar(true)
+        guard !topSuppressed,window.isVisible,!wide else{print("FAIL restored top");return}
+        print("PASS full-screen menu hides native panel and hit regions, then restores the strip")
         func hidesInMissionControl() -> Bool {
             let behavior=window.collectionBehavior
             return behavior.contains([.transient,.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle])
@@ -227,6 +288,11 @@ extension TodaLauncher {
             await pause(480)
             await report(position)
             guard edge==position,!wide,!hits.isEmpty,hidesInMissionControl() else{return}
+            if position != "top" {
+                setBar(false)
+                guard !topSuppressed,window.isVisible else{print("FAIL other edge suppressed",position);return}
+                setBar(true)
+            }
             let small=window.frame.size
             guard let start=hits.first else{return}
             switch position {
