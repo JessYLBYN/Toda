@@ -2,9 +2,11 @@
 
 Toda 把编程任务放在桌面边缘。展开面板即可查看最近 24 小时的任务列表、最近七天的 Token 用量和小队长的私聊进度。
 
-## 正式版 v1.0.2
+## 正式版 v1.0.3
 
-**[下载 Toda v1.0.2 便携版 ZIP](https://github.com/JessYLBYN/Toda/releases/download/v1.0.2/Toda-v1.0.2.zip)** · [查看更新说明和校验值](https://github.com/JessYLBYN/Toda/releases/tag/v1.0.2)
+**[下载 Toda v1.0.3 便携版 ZIP](https://github.com/JessYLBYN/Toda/releases/download/v1.0.3/Toda-v1.0.3.zip)** · [查看更新说明和校验值](https://github.com/JessYLBYN/Toda/releases/tag/v1.0.3)
+
+同一位小队长接管多个任务时，可以在私聊中切换任务，分别查看未读消息和进度。发送前请核对选中的任务，消息会发往该任务绑定的原始智能体会话。顶部数字显示最近 24 小时的输出 Token。
 
 需要 Python 3.9 或更高版本。先退出旧版，将 ZIP 解压到新目录，进入 `Toda` 文件夹。macOS 和 Linux 运行 `python3 tools/notch_usage.py`，Windows 运行 `py -3 tools/notch_usage.py`。在浏览器打开终端显示的本机地址，使用期间保持终端开启。
 
